@@ -9,6 +9,7 @@ import { deliver } from "@/lib/messaging-server";
 import { dueDayOf, dueFromDay, parseDueInput, shiftDue, todayIn, safeTimeZone, formatDueLong, dayKeyOf, type Due } from "@/lib/due";
 import { staffTimeZone } from "@/lib/due-server";
 import { scheduleRemindersForRequest } from "@/lib/auto-reminder-scheduler";
+import { nameTheySee } from "@/lib/creator-name";
 
 const cloneRequestSchema = z.object({
   targetCreatorIds: z.array(z.string()).min(1, "At least one creator is required"),
@@ -152,7 +153,7 @@ export async function POST(
               email: () =>
                 sendContentRequestEmail({
                   to: creator.email,
-                  creatorName: creator.name,
+                  creatorName: nameTheySee(creator),
                   agencyName: session.user.agencyName,
                   requestTitle: clonedRequest.title,
                   dueDate: formattedDueDate,
@@ -161,7 +162,7 @@ export async function POST(
               sms: (to) =>
                 sendContentRequestSms({
                   to,
-                  creatorName: creator.name,
+                  creatorName: nameTheySee(creator),
                   requestTitle: clonedRequest.title,
                   portalLink,
                 }),

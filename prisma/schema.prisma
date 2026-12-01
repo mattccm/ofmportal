@@ -313,13 +313,14 @@ model Agency {
   plan String @default("free")
 
   // Relations
-  users         User[]
-  creators      Creator[]
-  creatorGroups CreatorGroup[]
-  requests      ContentRequest[]
-  templates     RequestTemplate[]
-  reminders     ReminderConfig[]
-  staffInvites  StaffInvite[]
+  users          User[]
+  creators       Creator[]
+  creatorGroups  CreatorGroup[]
+  requests       ContentRequest[]
+  overdueStrikes OverdueStrike[]
+  templates      RequestTemplate[]
+  reminders      ReminderConfig[]
+  staffInvites   StaffInvite[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -370,10 +371,14 @@ model Creator {
   agency   Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
   // Profile
-  name   String
-  email  String
-  phone  String?
-  avatar String?
+  // name: what the team calls them (often a stage name). portalName: what the
+  // creator sees and is called in their portal, emails and texts (often their
+  // real name); null = the same as name. See src/lib/creator-name.ts.
+  name       String
+  portalName String?
+  email      String
+  phone      String?
+  avatar     String?
 
   // Portal Access
   inviteToken    String?      @unique
@@ -409,8 +414,14 @@ model Creator {
   uploadNudgeRequestId  String?
   uploadNudgeSentAt     DateTime?
 
+  // Pay terms and overdue rules (src/lib/accountability.ts); null = none set
+  contract         Json?
+  // Overdue strikes are worked out up to this moment (accountability-server.ts)
+  strikesSettledAt DateTime?
+
   // Relations
   requests          ContentRequest[]
+  overdueStrikes    OverdueStrike[]
   uploads           Upload[]
   groupMemberships  CreatorGroupMember[]
   pushSubscriptions PushSubscription[]
@@ -606,11 +617,12 @@ model ContentRequest {
   lastViewedAt    DateTime? // Most recent view
 
   // Relations
-  uploads       Upload[]
-  comments      Comment[]
-  reminders     Reminder[]
-  conversations Conversation[]
-  watchers      RequestWatcher[]
+  uploads        Upload[]
+  comments       Comment[]
+  reminders      Reminder[]
+  conversations  Conversation[]
+  watchers       RequestWatcher[]
+  overdueStrikes OverdueStrike[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -627,6 +639,40 @@ model ContentRequest {
   @@index([agencyId, status, dueDate])
   @@index([agencyId, creatorId, status])
   @@index([agencyId, urgency, dueDate])
+}
+
+// ============================================
+// OVERDUE STRIKES (salaried creators' overdue ticker)
+// ============================================
+
+// One late task at one step of the creator's overdue rules: written once, so
+// a week's figure never changes by itself. Kept when the request is deleted.
+model OverdueStrike {
+  id           String          @id @default(cuid())
+  agencyId     String
+  agency       Agency          @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  creatorId    String
+  creator      Creator         @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  requestId    String?
+  request      ContentRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  requestTitle String
+  dueOn        DateTime        @db.Date
+  // The day it counted and the first day of that week, in the creator's calendar
+  day          DateTime        @db.Date
+  weekOf       DateTime        @db.Date
+  weeksLate    Int
+  step         Int
+  percent      Float
+  weekLimit    Int
+  waivedAt     DateTime?
+  waivedById   String?
+  waivedByName String?
+  waivedNote   String?
+  createdAt    DateTime        @default(now())
+
+  @@unique([requestId, weeksLate])
+  @@index([creatorId, weekOf])
+  @@index([agencyId, weekOf])
 }
 
 // ============================================

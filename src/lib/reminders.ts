@@ -16,6 +16,7 @@ import {
 import { dueLong, calendarDaysUntilDue } from "@/lib/due";
 import { applyConsent } from "@/lib/messaging";
 import { loadAgencyMessaging } from "@/lib/messaging-server";
+import { nameTheySee } from "@/lib/creator-name";
 
 /**
  * Re-check a text against the creator's consent when it goes out (their
@@ -176,7 +177,7 @@ async function processScheduledReminders(today: Date, windowStart: Date, now: Da
       if (channel === "EMAIL") {
         await sendReminderEmail({
           to: request.creator.email,
-          creatorName: request.creator.name,
+          creatorName: nameTheySee(request.creator),
           requestTitle: request.title,
           dueDate,
           daysUntilDue,
@@ -186,7 +187,7 @@ async function processScheduledReminders(today: Date, windowStart: Date, now: Da
       } else if (channel === "SMS" && request.creator.phone) {
         await sendReminderSms({
           to: request.creator.phone,
-          creatorName: request.creator.name,
+          creatorName: nameTheySee(request.creator),
           requestTitle: request.title,
           daysUntilDue,
           portalLink,
@@ -281,6 +282,8 @@ async function processBatchedReminder(
   if (claim.count === 0) return;
 
   const portalLink = `${process.env.APP_URL}/portal/${batch.creatorId}`;
+  // What the messages call them (the activity log below keeps the team's name)
+  const calledName = nameTheySee({ name: batch.creatorName, portalName: batch.creatorPortalName });
   const channel =
     (await channelAtSend(
       batch.channel,
@@ -292,7 +295,7 @@ async function processBatchedReminder(
     if (channel === "EMAIL") {
       await sendBatchedReminderEmail({
         to: batch.creatorEmail,
-        creatorName: batch.creatorName,
+        creatorName: calledName,
         requests: batch.requests.map((r) => ({
           title: r.title,
           dueDate: dueLong(r, "No due date"),
@@ -311,7 +314,7 @@ async function processBatchedReminder(
     if (channel === "SMS" && batch.creatorPhone) {
       await sendBatchedReminderSms({
         to: batch.creatorPhone,
-        creatorName: batch.creatorName,
+        creatorName: calledName,
         requestCount: batch.requests.length,
         portalLink,
       });

@@ -10,6 +10,7 @@ import { broadcastAgencyNotification } from "@/lib/realtime-broadcast";
 import { deleteUnreferencedStorageObjects } from "@/lib/media-refs";
 import { scheduleRemindersForRequest } from "@/lib/auto-reminder-scheduler";
 import { dueLong, calendarDaysUntilDue } from "@/lib/due";
+import { nameTheySee } from "@/lib/creator-name";
 
 const bulkActionSchema = z.object({
   action: z.enum([
@@ -189,7 +190,7 @@ export async function POST(req: NextRequest) {
                 email: () =>
                   sendReminderEmail({
                     to: request.creator.email,
-                    creatorName: request.creator.name,
+                    creatorName: nameTheySee(request.creator),
                     requestTitle: request.title,
                     dueDate,
                     daysUntilDue: calendarDaysUntilDue(request, request.creator.timezone) ?? 0,
@@ -198,7 +199,7 @@ export async function POST(req: NextRequest) {
                 sms: (to) =>
                   sendReminderSms({
                     to,
-                    creatorName: request.creator.name,
+                    creatorName: nameTheySee(request.creator),
                     requestTitle: request.title,
                     daysUntilDue: calendarDaysUntilDue(request, request.creator.timezone) ?? 0,
                     portalLink,

@@ -98,16 +98,18 @@ interface CommentRow {
   user: { name: string | null; avatar: string | null; email: string } | null;
 }
 
-/** A comment as the creator sees it: their own as "You", staff by first name only */
+/**
+ * A comment as the creator sees it: their own as "You", staff by first name only.
+ * creatorName is the name they see (nameTheySee); never the name snapshot in
+ * the comment's mentions, which is the team's name for them.
+ */
 export function serializeCreatorComment(comment: CommentRow, creatorName: string) {
   // Check if this is a creator comment (stored in mentions field)
   let isCreatorComment = false;
-  let creatorInfo: { name?: string } | null = null;
   try {
     const mentions = typeof comment.mentions === "string" ? JSON.parse(comment.mentions) : comment.mentions;
     if (Array.isArray(mentions) && mentions.length > 0 && mentions[0]?.type === "creator") {
       isCreatorComment = true;
-      creatorInfo = mentions[0];
     }
   } catch {
     // Invalid JSON, not a creator comment
@@ -123,7 +125,7 @@ export function serializeCreatorComment(comment: CommentRow, creatorName: string
     fieldId: comment.fieldId,
     isAgency: !mine,
     user: mine
-      ? { name: creatorInfo?.name || creatorName }
+      ? { name: creatorName }
       : comment.user
         ? { name: staffFirstName(comment.user.name), image: comment.user.avatar ?? undefined }
         : undefined,

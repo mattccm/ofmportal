@@ -7,6 +7,7 @@ import { deliver } from "@/lib/messaging-server";
 import { z } from "zod";
 import { toE164 } from "@/lib/phone";
 import { creatorInviteLink, newInviteToken } from "@/lib/invites";
+import { nameTheySee } from "@/lib/creator-name";
 
 // Schema for validating a single creator row
 const creatorRowSchema = z.object({
@@ -228,12 +229,12 @@ export async function POST(req: NextRequest) {
                 email: () =>
                   sendCreatorInviteEmail({
                     to: created.email,
-                    creatorName: created.name,
+                    creatorName: nameTheySee(created),
                     agencyName: session.user.agencyName,
                     inviteLink,
                     agencyId: session.user.agencyId,
                   }),
-                sms: (to) => sendCreatorInviteSms({ to, creatorName: created.name, inviteLink }),
+                sms: (to) => sendCreatorInviteSms({ to, creatorName: nameTheySee(created), inviteLink }),
               }
             );
             if (sent.email || sent.sms) {

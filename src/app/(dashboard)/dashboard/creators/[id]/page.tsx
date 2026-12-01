@@ -31,7 +31,14 @@ async function getProfile(creatorId: string, access: Access): Promise<ProfileDat
   // Out-of-scope creators read as not found
   const creator = await db.creator.findFirst({
     where: { AND: [creatorWhere(access), { id: creatorId }] },
-    include: { _count: { select: { requests: true, uploads: true, pushSubscriptions: true } } },
+    include: {
+      _count: { select: { requests: true, uploads: true, pushSubscriptions: true } },
+      // Groups show to the team as tags; creators never see them
+      groupMemberships: {
+        select: { group: { select: { id: true, name: true, color: true } } },
+        orderBy: { group: { name: "asc" } },
+      },
+    },
   });
   if (!creator) return null;
 
@@ -45,6 +52,8 @@ async function getProfile(creatorId: string, access: Access): Promise<ProfileDat
     content: access.has("creatorInfo.content"),
     activity: access.has("creatorInfo.activity"),
     invite: access.has("creatorInfo.invite"),
+    portalName: access.has("creatorInfo.portalName"),
+    contract: access.has("creatorInfo.contract"),
     requests: access.has("requests.view"),
     messages: access.has("messages.creators"),
   };
@@ -158,6 +167,9 @@ async function getProfile(creatorId: string, access: Access): Promise<ProfileDat
     creator: {
       id: creator.id,
       name: creator.name,
+      // The name they see; undefined when this role can't see it
+      portalName: see.portalName ? creator.portalName : undefined,
+      groups: creator.groupMemberships.map((m) => m.group),
       email: see.email ? creator.email : null,
       phone: see.phone ? creator.phone : null,
       avatar: creator.avatar,

@@ -8,6 +8,7 @@ import { dueLong, calendarDaysUntilDue } from "@/lib/due";
 import { planFor } from "@/lib/messaging-server";
 import { pushReminder } from "@/lib/push";
 import { reminderUrgencyText } from "@/lib/reminder-copy";
+import { nameTheySee } from "@/lib/creator-name";
 
 // Note: customMessage support would need to be added to sendReminderEmail/sendReminderSms
 // For now, we use the default templates
@@ -137,7 +138,7 @@ export async function POST(req: NextRequest) {
       try {
         await sendReminderEmail({
           to: request.creator.email,
-          creatorName: request.creator.name,
+          creatorName: nameTheySee(request.creator),
           requestTitle: request.title,
           dueDate,
           daysUntilDue,
@@ -185,7 +186,7 @@ export async function POST(req: NextRequest) {
         try {
           await sendReminderSms({
             to: request.creator.phone,
-            creatorName: request.creator.name,
+            creatorName: nameTheySee(request.creator),
             requestTitle: request.title,
             daysUntilDue,
             portalLink,

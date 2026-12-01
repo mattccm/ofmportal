@@ -18,6 +18,7 @@ import { arrive } from "@/components/title-wall";
 import { dayFromIso } from "@/components/requests/deadline-picker";
 import type { ComposeField } from "./field-list";
 import type { ComposeCreator } from "./data";
+import { nameTheySee } from "@/lib/creator-name";
 
 /* ------------------------------------------------------------------------ */
 /* The lock-screen lines. These mirror src/lib/sms.ts and src/lib/email.ts   */
@@ -59,7 +60,8 @@ export function NotificationLines({
     );
   }
   const ch = channels ?? { email: true, sms: false };
-  const name = creator?.name ?? "there";
+  // What the message calls them: the name they see
+  const name = creator ? nameTheySee(creator) : "there";
   return (
     <div className="flex flex-col gap-1.5" aria-live="polite">
       {ch.sms && (
@@ -146,8 +148,9 @@ export function PhonePreview({
   const details = shown.filter((f) => f.type !== "file");
   // The creator's own time left: their end of the due day
   const left = dueDate ? timeLeft(dueDate, new Date(), creator?.timezone ?? undefined) : null;
+  // Their own screen shows the name they see
   const initials = creator
-    ? creator.name
+    ? nameTheySee(creator)
         .split(/\s+/)
         .map((p) => p[0])
         .join("")

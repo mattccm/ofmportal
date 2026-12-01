@@ -9,6 +9,7 @@ import { scheduleRemindersForRequest } from "@/lib/auto-reminder-scheduler";
 import { dispatchWebhookEvent } from "@/lib/webhooks";
 import { getAppUrl } from "@/lib/app-url";
 import { dueLong } from "@/lib/due";
+import { nameTheySee } from "@/lib/creator-name";
 
 /**
  * POST - Publish a draft request.
@@ -66,7 +67,7 @@ export async function POST(
           email: () =>
             sendContentRequestEmail({
               to: creator.email,
-              creatorName: creator.name,
+              creatorName: nameTheySee(creator),
               agencyName: session.user.agencyName,
               requestTitle: existing.title,
               dueDate,
@@ -76,7 +77,7 @@ export async function POST(
           sms: (to) =>
             sendContentRequestSms({
               to,
-              creatorName: creator.name,
+              creatorName: nameTheySee(creator),
               requestTitle: existing.title,
               portalLink,
             }),

@@ -6,6 +6,7 @@ import { BRAND } from "@/lib/brand";
 import { CREATOR_UPLOAD_SELECT, serializeCreatorComment, serializeCreatorUpload } from "@/lib/creator-request-payload";
 import type { CreatorRequestData } from "@/components/portal/creator-request-view";
 import { RequestPreviewClient, type SavedRequestPreview } from "./request-preview-client";
+import { nameTheySee } from "@/lib/creator-name";
 
 // Generic like every request page: request titles can be explicit
 export const metadata: Metadata = {
@@ -34,7 +35,7 @@ export default async function RequestPreviewPage({
 
   const row = await db.contentRequest.findFirst({
     where: { AND: [requestWhere(access), { id }] },
-    include: { creator: { select: { name: true } } },
+    include: { creator: { select: { name: true, portalName: true } } },
   });
   if (!row) return <RequestPreviewClient saved={null} waitForDraft={false} />;
 
@@ -55,12 +56,15 @@ export default async function RequestPreviewPage({
   ]);
 
   const { creator, ...request } = row;
+  // The name the creator sees, for people who may see it (else the team's name)
+  const seen = access.has("creatorInfo.portalName") ? nameTheySee(creator) : creator.name;
   const saved: SavedRequestPreview = {
     // As JSON, the way the creator's page receives it
     request: JSON.parse(JSON.stringify(request, (_k, v) => (typeof v === "bigint" ? Number(v) : v))) as CreatorRequestData,
     uploads: (await Promise.all(uploads.map(serializeCreatorUpload))).map((u) => ({ ...u, thumbnailUrl: u.thumbnailUrl ?? undefined })),
-    comments: comments.map((c) => serializeCreatorComment(c, creator.name)),
+    comments: comments.map((c) => serializeCreatorComment(c, seen)),
     creatorName: creator.name,
+    nameTheySee: seen,
   };
   return <RequestPreviewClient saved={saved} waitForDraft={false} />;
 }

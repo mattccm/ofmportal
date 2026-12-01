@@ -10,6 +10,7 @@ import { deliver } from "@/lib/messaging-server";
 import { parseDueInput, dayFromInput, addDaysToKey, todayIn, dueFromDay, safeTimeZone, dayKeyOf, formatDueDay, formatDueLong } from "@/lib/due";
 import { staffTimeZone } from "@/lib/due-server";
 import type { BundleExecutionResult } from "@/types/request-bundles";
+import { nameTheySee } from "@/lib/creator-name";
 
 // VALIDATION SCHEMA
 
@@ -215,7 +216,7 @@ export async function POST(
                 email: () =>
                   sendContentRequestEmail({
                     to: creator.email,
-                    creatorName: creator.name,
+                    creatorName: nameTheySee(creator),
                     agencyName: session.user.agencyName,
                     requestTitle: template.name,
                     dueDate: dueDateFormatted,
@@ -224,7 +225,7 @@ export async function POST(
                 sms: (to) =>
                   sendContentRequestSms({
                     to,
-                    creatorName: creator.name,
+                    creatorName: nameTheySee(creator),
                     requestTitle: template.name,
                     portalLink,
                   }),

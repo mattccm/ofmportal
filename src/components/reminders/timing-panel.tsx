@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { useAccess } from "@/lib/access/client";
 import { NoAccess } from "@/components/access/no-access";
 import { applyConsent, type AgencyMessaging } from "@/lib/messaging";
+import { nameTheySee } from "@/lib/creator-name";
 
 // ---------------------------------------------------------------- types
 
@@ -45,6 +46,7 @@ interface PreviewCreator {
   id: string;
   name: string;
   /** Each left out when the person's role hides that creator information */
+  portalName?: string | null;
   preferredContact?: string;
   timezone?: string;
   hasPhone?: boolean;
@@ -370,6 +372,8 @@ export function TimingPanel({ messaging, copy }: { messaging: AgencyMessaging; c
   const smsGoes = !!moment && moment.sms;
   const emailGoes = !!moment && moment.email;
   const firstName = creator?.name ?? "Jade";
+  // What the reminder itself calls them: the name they see
+  const calledName = creator ? nameTheySee({ name: creator.name, portalName: creator.portalName ?? null }) : "Jade";
   const link = `${ctx?.portalBase ?? "/portal/"}…`;
   // The words come from Reminders > Wording, as the senders use them
   const copyKey: CopyKey | null = moment ? (moment.daysUntilDue < 0 ? "reminder.overdue" : moment.daysUntilDue === 0 ? "reminder.dueToday" : "reminder.before") : null;
@@ -378,8 +382,8 @@ export function TimingPanel({ messaging, copy }: { messaging: AgencyMessaging; c
     moment && copyKey
       ? {
           ...sampleValues(copyKey, Math.max(0, moment.daysUntilDue)),
-          firstName: smsFirstName(firstName),
-          fullName: firstName,
+          firstName: smsFirstName(calledName),
+          fullName: calledName,
           due: reminderUrgencyText(moment.daysUntilDue),
           daysOverdue: String(Math.max(0, -moment.daysUntilDue)),
           link,

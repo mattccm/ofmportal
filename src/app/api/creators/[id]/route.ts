@@ -9,6 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { creatorWhere, forbidden, redactCreator, requireAccess } from "@/lib/access/server";
 import type { PermissionKey } from "@/lib/access/catalogue";
 import { scrubPreferences } from "../creator-access";
+import { cleanPortalName } from "@/lib/creator-name";
 
 // Cascade the effects of archiving a creator within a transaction:
 // archive their active requests and stop recurring generation for them.
@@ -162,6 +163,8 @@ export async function GET(
 // PATCH - Update creator profile
 const updateCreatorSchema = z.object({
   name: z.string().min(2).optional(),
+  // The name the creator sees (src/lib/creator-name.ts); empty or null = the same as name
+  portalName: z.string().max(100).optional().nullable(),
   email: z.string().email().optional(),
   phone: optionalPhone,
   avatar: z.string().optional().nullable(),
@@ -208,6 +211,7 @@ export async function PATCH(
       return forbidden("creators.edit");
     }
     const FIELD_KEYS: Record<string, PermissionKey> = {
+      portalName: "creatorInfo.portalName",
       email: "creatorInfo.email",
       phone: "creatorInfo.phone",
       notes: "creatorInfo.notes",
@@ -249,11 +253,16 @@ export async function PATCH(
     }
 
     // Build update data with proper typing for JSON fields
-    const { contentPreferences, archived, ...otherData } = validatedData;
+    const { contentPreferences, archived, portalName, ...otherData } = validatedData;
     const updateData: Prisma.CreatorUpdateInput = {
       ...otherData,
       email: validatedData.email?.toLowerCase(),
     };
+    // Stored only when it differs from the team's name
+    if (portalName !== undefined || (otherData.name && existingCreator.portalName)) {
+      const finalName = otherData.name ?? existingCreator.name;
+      updateData.portalName = cleanPortalName(portalName === undefined ? existingCreator.portalName : portalName, finalName);
+    }
 
     if (contentPreferences !== undefined) {
       updateData.contentPreferences = contentPreferences as unknown as Prisma.InputJsonValue;

@@ -289,11 +289,13 @@ export const CREATOR_FIELDS: Record<string, string[]> = {
   "creatorInfo.preferences": ["contentPreferences", "preferredContact", "communicationPreferences"],
   "creatorInfo.content": ["uploads", "mediaItems"],
   "creatorInfo.activity": ["lastLoginAt", "lastActiveAt", "lastSeenAt"],
+  "creatorInfo.portalName": ["portalName"],
+  "creatorInfo.contract": ["contract", "strikesSettledAt", "overdueStrikes"],
   "creatorInfo.invite": ["inviteToken", "inviteStatus", "inviteSentAt", "inviteLink", "inviteUrl", "inviteExpiresAt", "invite"],
 };
 
 /** Never sent to the browser, whoever is asking */
-const ALWAYS_STRIPPED = ["portalPassword", "sessionToken", "sessionExpiry"];
+const ALWAYS_STRIPPED = ["portalPassword", "sessionToken", "sessionExpiry", "twoFactorSecret", "twoFactorBackupCodes"];
 
 export function hiddenCreatorFields(access: Pick<Access, "has">): string[] {
   const out = [...ALWAYS_STRIPPED];

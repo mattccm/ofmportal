@@ -15,6 +15,7 @@ import { planFor } from "@/lib/messaging-server";
 import { subDays, addHours, addDays, startOfDay } from "date-fns";
 import { z } from "zod";
 import { dueLong, calendarDaysUntilDue, dayKeyOf } from "@/lib/due";
+import { nameTheySee } from "@/lib/creator-name";
 
 interface ReminderResult {
   requestId: string;
@@ -162,7 +163,7 @@ export async function POST(req: NextRequest) {
           if (plan.email) {
             await sendReminderEmail({
               to: request.creator.email,
-              creatorName: request.creator.name,
+              creatorName: nameTheySee(request.creator),
               requestTitle: request.title,
               dueDate,
               daysUntilDue,
@@ -177,7 +178,7 @@ export async function POST(req: NextRequest) {
           if (plan.sms && request.creator.phone) {
             await sendReminderSms({
               to: request.creator.phone,
-              creatorName: request.creator.name,
+              creatorName: nameTheySee(request.creator),
               requestTitle: request.title,
               daysUntilDue,
               portalLink,

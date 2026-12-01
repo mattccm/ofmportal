@@ -31,6 +31,7 @@ import type { CreatorRequestData } from "@/components/portal/creator-request-vie
 import { NotificationLines, PhonePreview } from "./phone-preview";
 import { ReelLinksDialog } from "./reel-links-dialog";
 import type { ComposeCreator, ComposeData, ComposeTemplate } from "./data";
+import { nameTheySee } from "@/lib/creator-name";
 import { useAccess } from "@/lib/access/client";
 import { planChannels, type MessagingPlan } from "@/lib/messaging";
 import { PlanEditor, planSummary } from "@/components/messaging/plan-editor";
@@ -500,8 +501,9 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
       fields: fields.map((f) => ({ ...f, label: f.label.trim() || "Untitled field" })) as CreatorRequestData["fields"],
       fieldSubmissions: {},
     };
-    return { request, creatorName: previewCreator?.name };
-  }, [title, description, dueDate, reqExamples, fields, previewCreator?.name]);
+    // creatorName labels the preview for staff; nameTheySee is what the creator's own screen shows
+    return { request, creatorName: previewCreator?.name, nameTheySee: previewCreator ? nameTheySee(previewCreator) : undefined };
+  }, [title, description, dueDate, reqExamples, fields, previewCreator]);
 
   const segBtn = (on: boolean) =>
     cn(

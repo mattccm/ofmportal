@@ -15,9 +15,12 @@ import { canSeeCreator, creatorWhere, redactCreator, requireAccess } from "@/lib
 import type { Prisma } from "@prisma/client";
 import { CREATOR_PICKER_KEYS } from "./creator-access";
 import { assignCreator } from "@/lib/assignments";
+import { cleanPortalName, nameTheySee } from "@/lib/creator-name";
 
 const createCreatorSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
+  // The name the creator sees (src/lib/creator-name.ts); empty = the same as name
+  portalName: z.string().max(100).optional(),
   email: z.string().email("Invalid email address"),
   phone: optionalPhone,
   preferredContact: z.enum(["EMAIL", "SMS", "BOTH"]).default("EMAIL"),
@@ -33,6 +36,7 @@ const createCreatorSchema = z.object({
 const creatorListSelect = {
   id: true,
   name: true,
+  portalName: true,
   email: true,
   phone: true,
   avatar: true,
@@ -183,6 +187,8 @@ export async function POST(req: NextRequest) {
       data: {
         agencyId: session.user.agencyId,
         name: validatedData.name,
+        // Only someone who can see the name they see can set it
+        portalName: access.has("creatorInfo.portalName") ? cleanPortalName(validatedData.portalName, validatedData.name) : null,
         email: validatedData.email.toLowerCase(),
         phone: validatedData.phone || null,
         preferredContact: validatedData.preferredContact,
@@ -214,12 +220,12 @@ export async function POST(req: NextRequest) {
           email: () =>
             sendCreatorInviteEmail({
               to: creator.email,
-              creatorName: creator.name,
+              creatorName: nameTheySee(creator),
               agencyName: session.user.agencyName,
               inviteLink,
               agencyId: session.user.agencyId,
             }),
-          sms: (to) => sendCreatorInviteSms({ to, creatorName: creator.name, inviteLink }),
+          sms: (to) => sendCreatorInviteSms({ to, creatorName: nameTheySee(creator), inviteLink }),
         }
       );
       emailed = sent.email;

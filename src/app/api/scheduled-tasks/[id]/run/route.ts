@@ -8,6 +8,7 @@ import { sendContentRequestSms } from "@/lib/sms";
 import { Prisma } from "@prisma/client";
 import { snapshotFromTemplate } from "@/lib/messaging";
 import { deliver } from "@/lib/messaging-server";
+import { nameTheySee } from "@/lib/creator-name";
 
 // Template fields may be stored as a JSON string; always return an array
 function parseTemplateFields(raw: unknown): unknown[] {
@@ -100,13 +101,13 @@ async function executeCreateRequest(
         email: () =>
           sendContentRequestEmail({
             to: creator.email,
-            creatorName: creator.name,
+            creatorName: nameTheySee(creator),
             agencyName: user.agencyName,
             requestTitle: request.title,
             dueDate: dueLong(due),
             portalLink,
           }),
-        sms: (to) => sendContentRequestSms({ to, creatorName: creator.name, portalLink }),
+        sms: (to) => sendContentRequestSms({ to, creatorName: nameTheySee(creator), portalLink }),
       }
     );
   }

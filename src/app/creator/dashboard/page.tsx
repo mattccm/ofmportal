@@ -1,6 +1,7 @@
 "use client";
 
 import { PhoneSetup } from "@/components/portal/phone-setup";
+import { OverdueTicker } from "@/components/portal/overdue-ticker";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -171,6 +172,7 @@ export default function CreatorDashboardPage() {
 
         <div className="lg:space-y-9">
           <PhoneSetup />
+          <OverdueTicker />
           {inbox && <MessagesPeek inbox={inbox} />}
           {others.length > 0 && (
             <SideList id="also-side" title="Also to do" sub={plural(others.length, "request")} requests={others} />

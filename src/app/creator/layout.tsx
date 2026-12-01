@@ -46,6 +46,35 @@ async function clearLocalCreatorSession(): Promise<void> {
 }
 
 /**
+ * Keep every copy of their name cached on this device (localStorage, the
+ * creatorName cookie, the IndexedDB session) on the name they see now, so a
+ * name stored by an earlier sign-in is replaced on the next visit.
+ */
+async function refreshCachedCreatorName(creatorId: string, name: string): Promise<void> {
+  localStorage.setItem("creatorName", name);
+
+  const cookie = document.cookie.match(/(^| )creatorName=([^;]+)/);
+  if (cookie && decodeURIComponent(cookie[2]) !== name) {
+    setCreatorCookie("creatorName", encodeURIComponent(name), 30 * 24 * 60 * 60);
+  }
+
+  try {
+    const stored = await getCreatorSession();
+    if (stored && stored.creatorId === creatorId && stored.name !== name) {
+      await storeCreatorSession({
+        token: stored.token,
+        creatorId: stored.creatorId,
+        name,
+        email: stored.email,
+        avatar: stored.avatar,
+      });
+    }
+  } catch (error) {
+    console.error("[CreatorLayout] Could not refresh the stored session name:", error);
+  }
+}
+
+/**
  * Check if we're in any standalone/PWA mode
  */
 function isStandaloneMode(): boolean {
@@ -304,8 +333,8 @@ function CreatorLayoutInner({ children }: { children: React.ReactNode }) {
             }
             setViewerTz(tz);
 
-            // Update localStorage with fresh data
-            if (data.name) localStorage.setItem("creatorName", data.name);
+            // Update the copies stored on this device with fresh data
+            if (data.name) void refreshCachedCreatorName(creatorId!, data.name);
             if (data.avatar) {
               localStorage.setItem("creatorAvatar", data.avatar);
             } else {

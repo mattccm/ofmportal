@@ -14,6 +14,8 @@ import { loadAgencyMessaging } from "@/lib/messaging-server";
 export interface ComposeCreator {
   id: string;
   name: string;
+  /** The name they see when it differs from name (null when unset or hidden) */
+  portalName: string | null;
   email: string;
   hasPhone: boolean;
   preferredContact: "EMAIL" | "SMS" | "BOTH" | null;
@@ -93,6 +95,7 @@ export async function getComposeData(
       select: {
         id: true,
         name: true,
+        portalName: true,
         email: true,
         phone: true,
         preferredContact: true,
@@ -142,12 +145,14 @@ export async function getComposeData(
     preferences: access.has("creatorInfo.preferences"),
     location: access.has("creatorInfo.location"),
     invite: access.has("creatorInfo.invite"),
+    portalName: access.has("creatorInfo.portalName"),
   };
 
   return {
     creators: creators.map((c) => ({
       id: c.id,
       name: c.name,
+      portalName: show.portalName ? c.portalName : null,
       email: show.email ? c.email : "",
       // Whether a text can go at all; the number itself never leaves the server
       hasPhone: !!c.phone,

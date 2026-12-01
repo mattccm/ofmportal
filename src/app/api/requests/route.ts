@@ -18,6 +18,7 @@ import {
 import { dispatchWebhookEvent } from "@/lib/webhooks";
 import { parseDueInput, dayKeyOf, formatDueLong } from "@/lib/due";
 import { staffTimeZone } from "@/lib/due-server";
+import { nameTheySee } from "@/lib/creator-name";
 
 const createRequestSchema = z.object({
   creatorId: z.string().min(1, "Creator is required"),
@@ -296,7 +297,7 @@ export async function POST(req: NextRequest) {
           email: () =>
             sendContentRequestEmail({
               to: creator.email,
-              creatorName: creator.name,
+              creatorName: nameTheySee(creator),
               agencyName: session.user.agencyName,
               requestTitle: validatedData.title,
               dueDate,
@@ -305,7 +306,7 @@ export async function POST(req: NextRequest) {
           sms: (to) =>
             sendContentRequestSms({
               to,
-              creatorName: creator.name,
+              creatorName: nameTheySee(creator),
               requestTitle: validatedData.title,
               portalLink,
             }),

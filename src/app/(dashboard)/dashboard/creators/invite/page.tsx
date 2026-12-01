@@ -22,6 +22,7 @@ import { NoAccess } from "@/components/access/no-access";
 
 const EMPTY = {
   name: "",
+  portalName: "",
   email: "",
   phone: "",
   preferredContact: "EMAIL",
@@ -53,6 +54,7 @@ export default function InviteCreatorPage() {
         phone: can("creatorInfo.phone"),
         preferences: can("creatorInfo.preferences"),
         notes: can("creatorInfo.notes"),
+        portalName: can("creatorInfo.portalName"),
       }}
       canBundle={can("bundles.run")}
       creatorScope={creatorScope}
@@ -72,7 +74,7 @@ function InviteCreatorForm({
   canBundle,
   creatorScope,
 }: {
-  see: { phone: boolean; preferences: boolean; notes: boolean };
+  see: { phone: boolean; preferences: boolean; notes: boolean; portalName: boolean };
   canBundle: boolean;
   /** "groups": the new creator must go in one of the role's groups to stay visible */
   creatorScope: "all" | "groups" | "creators" | "assigned";
@@ -220,7 +222,13 @@ function InviteCreatorForm({
                 required
                 minLength={2}
                 disabled={loading}
+                aria-describedby={see.portalName ? "name-hint" : undefined}
               />
+              {see.portalName && (
+                <p id="name-hint" className="text-[13px] text-ink-2">
+                  What the team calls them.
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
@@ -237,6 +245,26 @@ function InviteCreatorForm({
               />
             </div>
           </div>
+
+          {see.portalName && (
+            <div className="space-y-2">
+              <Label htmlFor="portalName">Name they see (optional)</Label>
+              <Input
+                id="portalName"
+                name="portalName"
+                autoComplete="off"
+                placeholder={formData.name || "Same as their name"}
+                value={formData.portalName}
+                onChange={handleChange}
+                disabled={loading}
+                aria-describedby="portalName-hint"
+              />
+              <p id="portalName-hint" className="text-[13px] text-ink-2">
+                Their invite, portal, emails and texts use this instead, for example their real name when the team uses a
+                stage name.
+              </p>
+            </div>
+          )}
 
           {(see.phone || see.preferences) && (
           <div className="grid gap-4 md:grid-cols-2">

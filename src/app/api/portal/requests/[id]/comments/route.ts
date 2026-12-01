@@ -61,21 +61,21 @@ export async function GET(
     // Transform comments for the frontend
     // Creator comments carry a { type: "creator" } marker in `mentions`
     const transformedComments = comments.map((comment) => {
-      let creatorInfo: { name?: string } | null = null;
+      let hasCreatorMarker = false;
       try {
         const mentions =
           typeof comment.mentions === "string"
             ? JSON.parse(comment.mentions)
             : comment.mentions;
         if (Array.isArray(mentions) && mentions[0]?.type === "creator") {
-          creatorInfo = mentions[0];
+          hasCreatorMarker = true;
         }
       } catch {
         // Not a creator comment
       }
       // A creator's own comment (marker, or a hidden .internal pseudo-user)
       // shows as "You"; staff show by first name only, never an email
-      const isCreatorComment = creatorInfo !== null || isCreatorPseudoEmail(comment.user?.email);
+      const isCreatorComment = hasCreatorMarker || isCreatorPseudoEmail(comment.user?.email);
 
       return {
         id: comment.id,
@@ -84,7 +84,8 @@ export async function GET(
         fieldId: comment.fieldId,
         isAgency: !isCreatorComment,
         user: isCreatorComment
-          ? { name: creatorInfo?.name || creator.name }
+          // The name they see, never the marker's snapshot (the team's name)
+          ? { name: creator.displayName }
           : comment.user
             ? {
                 name: staffFirstName(comment.user.name),
@@ -236,7 +237,7 @@ export async function POST(
       createdAt: comment.createdAt.toISOString(),
       fieldId: comment.fieldId,
       isAgency: false,
-      creatorName: creator.name,
+      creatorName: creator.displayName,
     });
   } catch (error) {
     console.error("Error creating comment:", error);

@@ -94,6 +94,7 @@ const DEFS: Record<AreaId, Omit<PermissionDef, "area">[]> = {
     P("creators.groups", "Manage creator groups", "Create groups and choose who is in them.", "manage groups", { implies: ["creators.view"] }),
     P("creators.assign", "Assign creators to teammates", "Choose which teammates look after a creator. Someone whose role sees only their assigned creators sees just those.", "assign to teammates", { implies: ["creators.view"] }),
     P("creators.import", "Import creators", "Add many creators at once from a spreadsheet.", "import", { implies: ["creators.view"] }),
+    P("creators.contract", "Set contracts", "Set a creator's pay and overdue rules, and waive overdue strikes.", "set contracts", { implies: ["creatorInfo.contract", "creators.view"] }),
     P("creators.pauseReminders", "Pause a creator's reminders", "Turn a creator's reminders off, and set their quiet hours and reminder settings.", "pause reminders", { implies: ["creators.view"] }),
     P("creators.resetAccess", "Reset creator access", "Send a password reset or a new invite link so a creator can sign in again.", "reset access", { dangerous: true, implies: ["creators.view"] }),
     P("creators.delete", "Archive and delete creators", "Archive creators, or delete them with all their requests and uploads.", "archive and delete", { dangerous: true, implies: ["creators.view"] }),
@@ -108,6 +109,8 @@ const DEFS: Record<AreaId, Omit<PermissionDef, "area">[]> = {
     P("creatorInfo.content", "Their content library", "Everything the creator has uploaded, on their profile.", "content library"),
     P("creatorInfo.activity", "Last sign-in and activity", "When the creator last signed in and what they did.", "last sign-in"),
     P("creatorInfo.invite", "Invite status and links", "Whether the creator has joined, and their invite link.", "invite status"),
+    P("creatorInfo.portalName", "Name they see", "The name the creator sees in their portal, emails and texts when it differs from the name the team uses (often their real name).", "name they see"),
+    P("creatorInfo.contract", "Contract and overdue ticker", "How the creator is paid, and what overdue requests take off a salary.", "contract and ticker"),
   ],
   messages: [
     P("messages.creators", "See creator conversations", "Messages between the agency and creators.", "see creator conversations"),
@@ -220,7 +223,7 @@ export function dependentsOf(key: string): string[] {
  * exactly what it could do: it gets each new key when it held any of the
  * stand-ins (a built-in role gets its preset's default instead).
  */
-export const CATALOGUE_REV = 4;
+export const CATALOGUE_REV = 5;
 export const SPLIT_FROM: Record<string, string[]> = {
   "activity.view": ["overview.view", "requests.view", "creators.view", "review.view"],
   "requests.upload": ["requests.edit"],
@@ -235,6 +238,10 @@ export const SPLIT_FROM: Record<string, string[]> = {
   "settings.oversightKeywords": ["settings.oversight"],
   "settings.sms": ["settings.integrations"],
   "creators.assign": ["creators.edit"],
+  // Revision 5: names creators see, and contracts (pay) stay with who ran creators / roles
+  "creatorInfo.portalName": ["creators.edit"],
+  "creatorInfo.contract": ["roles.manage"],
+  "creators.contract": ["roles.manage"],
 };
 
 /** Keys a role saved at an older catalogue revision should also hold */
@@ -308,6 +315,8 @@ const without = (drop: string[]) => ALL.filter((k) => !drop.includes(k));
 /** Only owners and admins could do these before roles were enforced */
 const ADMIN_ONLY = [
   "creators.delete",
+  "creators.contract",
+  "creatorInfo.contract",
   "creators.resetAccess",
   "notes.moderate",
   "review.shareManage",
@@ -332,6 +341,7 @@ const ADMIN_ONLY = [
 
 /** Owners, admins and managers could do these; members could not */
 const MANAGER_UP = [
+  "creatorInfo.portalName",
   "creators.invite",
   "creators.edit",
   "creators.assign",

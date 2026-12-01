@@ -5,6 +5,7 @@ import { sendReminderEmail } from "@/lib/email";
 import { sendReminderSms } from "@/lib/sms";
 import { z } from "zod";
 import { format } from "date-fns";
+import { nameTheySee } from "@/lib/creator-name";
 
 // VALIDATION SCHEMAS
 
@@ -52,12 +53,14 @@ export async function POST(req: NextRequest) {
     let recipientEmail = testEmail || user.email;
     let recipientPhone = testPhone || user.phone;
     let recipientName = user.name;
+    // What the message calls them: a creator's own name for themselves
+    let greetedName = user.name;
 
     // If testing with a specific creator
     if (creatorId) {
       const creator = await db.creator.findFirst({
         where: { AND: [creatorWhere(access), { id: creatorId }] },
-        select: { name: true, email: true, phone: true },
+        select: { name: true, portalName: true, email: true, phone: true },
       });
 
       if (!creator) {
@@ -67,6 +70,7 @@ export async function POST(req: NextRequest) {
       recipientEmail = creator.email;
       recipientPhone = creator.phone;
       recipientName = creator.name;
+      greetedName = nameTheySee(creator);
     }
 
     // Create test data
@@ -96,7 +100,7 @@ export async function POST(req: NextRequest) {
       if (channel === "EMAIL") {
         await sendReminderEmail({
           to: recipientEmail,
-          creatorName: recipientName,
+          creatorName: greetedName,
           requestTitle: testRequestTitle,
           dueDate: testDueDate,
           daysUntilDue: testDaysUntilDue,
@@ -111,7 +115,7 @@ export async function POST(req: NextRequest) {
         } else {
           const sent = await sendReminderSms({
             to: recipientPhone,
-            creatorName: recipientName,
+            creatorName: greetedName,
             requestTitle: testRequestTitle,
             daysUntilDue: testDaysUntilDue,
             portalLink: testPortalLink,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { sendEmail, buildBulkEmailVariables, renderBulkEmail, finalizeBulkEmails } from "@/lib/email";
+import { nameTheySee } from "@/lib/creator-name";
 import { verifyCronAuth } from "@/lib/cron-auth";
 import { runCron } from "@/lib/cron";
 
@@ -89,7 +90,7 @@ export async function GET(req: NextRequest) {
       }),
       db.creator.findMany({
         where: { id: { in: creatorIds } },
-        select: { id: true, name: true, email: true, phone: true },
+        select: { id: true, name: true, portalName: true, email: true, phone: true },
       }),
     ]);
 
@@ -115,7 +116,7 @@ export async function GET(req: NextRequest) {
         const creator = creatorById.get(item.creatorId);
 
         const variables = buildBulkEmailVariables({
-          creatorName: creator?.name || "",
+          creatorName: nameTheySee(creator),
           creatorEmail: creator?.email || item.email,
           creatorPhone: creator?.phone,
           agencyName,

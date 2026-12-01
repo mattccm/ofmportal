@@ -4,6 +4,7 @@ import { creatorWhere, requireAccess } from "@/lib/access/server";
 import { sendPasswordResetEmail } from "@/lib/email";
 import crypto from "crypto";
 import { getAppUrl } from "@/lib/app-url";
+import { nameTheySee } from "@/lib/creator-name";
 
 // POST - Send password reset link to creator
 export async function POST(
@@ -70,7 +71,7 @@ export async function POST(
 
     await sendPasswordResetEmail({
       to: creator.email,
-      creatorName: creator.name,
+      creatorName: nameTheySee(creator),
       resetLink: resetUrl,
       agencyId: session.user.agencyId,
     });

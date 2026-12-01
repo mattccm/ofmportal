@@ -13,6 +13,7 @@ import {
   type RequestSettings,
 } from "@/types/recurring-requests";
 import { resolveTemplateIds } from "./template-ids";
+import { nameTheySee } from "@/lib/creator-name";
 
 // Template fields may be stored as a JSON string; always return an array
 function parseTemplateFields(raw: unknown): unknown[] {
@@ -166,7 +167,8 @@ export async function executeRecurringRequest(
           template.name,
           templates.length,
           now,
-          creator.name
+          // {creator_name}: the creator reads the title, so the name they see
+          nameTheySee(creator)
         );
         // N calendar days from today in the creator's timezone, due at the end of that day
         const due = dueInDays(requestSettings.dueInDays || template.defaultDueDays || 7, creator.timezone, now);
@@ -230,7 +232,7 @@ export async function executeRecurringRequest(
           email: () =>
             sendContentRequestEmail({
               to: creator.email,
-              creatorName: creator.name,
+              creatorName: nameTheySee(creator),
               agencyName,
               requestTitle,
               dueDate: formatDueLong(firstDue),
@@ -241,7 +243,7 @@ export async function executeRecurringRequest(
           sms: (to) =>
             sendContentRequestSms({
               to,
-              creatorName: creator.name,
+              creatorName: nameTheySee(creator),
               portalLink,
             }),
         }
@@ -347,7 +349,7 @@ export async function scheduleCreators(
   if (allCreatorIds.length === 0) return [];
   return db.creator.findMany({
     where: { id: { in: allCreatorIds }, agencyId, archivedAt: null },
-    select: { id: true, name: true, avatar: true, email: true, phone: true, preferredContact: true, timezone: true },
+    select: { id: true, name: true, portalName: true, avatar: true, email: true, phone: true, preferredContact: true, timezone: true },
     orderBy: { name: "asc" },
   });
 }

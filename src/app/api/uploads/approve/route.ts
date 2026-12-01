@@ -7,6 +7,7 @@ import { sendContentApprovedSms } from "@/lib/sms";
 import { deliver } from "@/lib/messaging-server";
 import { dispatchWebhookEvent } from "@/lib/webhooks";
 import { getRequiredFileFieldIds } from "@/lib/upload-finalize";
+import { nameTheySee } from "@/lib/creator-name";
 
 const approveSchema = z.object({
   uploadIds: z.array(z.string()).min(1),
@@ -162,7 +163,7 @@ export async function POST(req: NextRequest) {
           email: () =>
             sendContentApprovedEmail({
               to: request.creator.email,
-              creatorName: request.creator.name,
+              creatorName: nameTheySee(request.creator),
               requestTitle: request.title,
               portalLink: `${process.env.APP_URL}/portal/${request.creator.id}/requests/${requestId}`,
               agencyId: session.user.agencyId,
@@ -170,7 +171,7 @@ export async function POST(req: NextRequest) {
           sms: (to) =>
             sendContentApprovedSms({
               to,
-              creatorName: request.creator.name,
+              creatorName: nameTheySee(request.creator),
               requestTitle: request.title,
             }),
         }

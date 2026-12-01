@@ -6,6 +6,7 @@ import { getRequiredFileFieldIds } from "@/lib/upload-finalize";
 import { sendRevisionRequestEmail } from "@/lib/email";
 import { sendRevisionRequestSms } from "@/lib/sms";
 import { deliver } from "@/lib/messaging-server";
+import { nameTheySee } from "@/lib/creator-name";
 
 interface FieldSubmission {
   status: "PENDING" | "SUBMITTED" | "APPROVED" | "NEEDS_REVISION";
@@ -54,7 +55,7 @@ export async function POST(
     const request = await db.contentRequest.findFirst({
       where: { AND: [requestWhere(access), { id }] },
       include: {
-        creator: { select: { id: true, name: true, email: true, phone: true, preferredContact: true } },
+        creator: { select: { id: true, name: true, portalName: true, email: true, phone: true, preferredContact: true } },
       },
     });
 
@@ -172,7 +173,7 @@ export async function POST(
           email: () =>
             sendRevisionRequestEmail({
               to: creator.email,
-              creatorName: creator.name,
+              creatorName: nameTheySee(creator),
               requestTitle: request.title,
               feedback: feedback.trim(),
               portalLink,
@@ -181,7 +182,7 @@ export async function POST(
           sms: (to) =>
             sendRevisionRequestSms({
               to,
-              creatorName: creator.name,
+              creatorName: nameTheySee(creator),
               requestTitle: request.title,
               portalLink,
             }),

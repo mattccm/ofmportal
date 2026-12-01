@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { rateLimitAsync, RATE_LIMITS, getClientIp } from "@/lib/rate-limit";
 import crypto from "crypto";
+import { nameTheySee } from "@/lib/creator-name";
 
 export async function POST(req: NextRequest) {
   try {
@@ -111,7 +112,7 @@ export async function POST(req: NextRequest) {
       // Send the email
       await sendPasswordResetEmail({
         to: creator.email,
-        creatorName: creator.name,
+        creatorName: nameTheySee(creator),
         resetLink,
         agencyId: creator.agencyId,
       });

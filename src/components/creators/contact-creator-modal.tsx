@@ -56,6 +56,7 @@ import {
   getTimezoneAbbreviation,
   detectLocalTimezone,
 } from "@/lib/timezone-utils";
+import { nameTheySee } from "@/lib/creator-name";
 
 // ICON MAP
 
@@ -161,6 +162,8 @@ interface ContactCreatorModalProps {
   creator: {
     id: string;
     name: string;
+    /** The name they see, when it differs from name; the message calls them this */
+    portalName?: string | null;
     /** null when the viewer's role can't see it */
     email: string | null;
   };
@@ -241,7 +244,7 @@ export function ContactCreatorModal({
   // Replace template variables
   const replaceVariables = (text: string): string => {
     return text
-      .replace(/\{\{creatorName\}\}/g, creator.name)
+      .replace(/\{\{creatorName\}\}/g, nameTheySee({ name: creator.name, portalName: creator.portalName ?? null }))
       .replace(/\{\{senderName\}\}/g, senderName)
       .replace(/\{\{requestTitle\}\}/g, requestContext?.title || "[Request Title]")
       .replace(

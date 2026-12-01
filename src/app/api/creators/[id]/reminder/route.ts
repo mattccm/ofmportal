@@ -8,6 +8,7 @@ import { sendReminderSms } from "@/lib/sms";
 import { planFor } from "@/lib/messaging-server";
 import { getAppUrl } from "@/lib/app-url";
 import { dueLong, calendarDaysUntilDue } from "@/lib/due";
+import { nameTheySee } from "@/lib/creator-name";
 
 /**
  * POST /api/creators/[id]/reminder
@@ -85,7 +86,7 @@ export async function POST(
           if (channel === "EMAIL") {
             await sendReminderEmail({
               to: creator.email,
-              creatorName: creator.name,
+              creatorName: nameTheySee(creator),
               requestTitle: request.title,
               dueDate,
               daysUntilDue,
@@ -95,7 +96,7 @@ export async function POST(
           } else {
             await sendReminderSms({
               to: creator.phone!,
-              creatorName: creator.name,
+              creatorName: nameTheySee(creator),
               requestTitle: request.title,
               daysUntilDue,
               portalLink,

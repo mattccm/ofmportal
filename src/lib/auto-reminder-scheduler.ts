@@ -69,7 +69,9 @@ export interface BatchedReminderGroup {
   creatorEmail: string;
   creatorPhone?: string | null;
   creatorPreferredContact?: string | null;
+  /** The team's name for them (activity logs); messages use nameTheySee with creatorPortalName */
   creatorName: string;
+  creatorPortalName: string | null;
   creatorTimezone: string;
   requests: Array<{
     id: string;
@@ -927,6 +929,7 @@ export async function getBatchedRemindersForCreator(
       email: true,
       phone: true,
       name: true,
+      portalName: true,
       timezone: true,
       preferredContact: true,
     },
@@ -987,6 +990,7 @@ export async function getBatchedRemindersForCreator(
     creatorPhone: creator.phone,
     creatorPreferredContact: creator.preferredContact,
     creatorName: creator.name,
+    creatorPortalName: creator.portalName,
     creatorTimezone: creator.timezone,
     requests: uniqueRequests,
     channel: emailReminders.length > 0 ? "EMAIL" : "SMS",

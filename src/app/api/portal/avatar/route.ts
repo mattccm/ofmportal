@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody } from "@/lib/api";
 import { db } from "@/lib/db";
 import { validateCreatorSession } from "@/lib/portal-auth";
+import { nameTheySee } from "@/lib/creator-name";
 import {
   S3Client,
   PutObjectCommand,
@@ -201,21 +202,23 @@ export async function POST(request: NextRequest) {
     }
 
     // Update creator record
-    const updatedCreator = await db.creator.update({
+    const updated = await db.creator.update({
       where: { id: creatorId },
       data: { avatar: avatarUrl },
       select: {
         id: true,
         name: true,
+        portalName: true,
         email: true,
         avatar: true,
       },
     });
+    const { portalName: _portalName, ...updatedCreator } = updated;
 
     return NextResponse.json({
       success: true,
       url: avatarUrl,
-      creator: updatedCreator,
+      creator: { ...updatedCreator, name: nameTheySee(updated) },
     });
   } catch (error) {
     console.error("Error uploading creator avatar:", error);

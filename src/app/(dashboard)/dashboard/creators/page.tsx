@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { CreatorsList, type CreatorTile } from "@/components/creators/creators-list";
 import { PageHead } from "@/components/creators/people-ui";
 import { creatorInvite } from "@/lib/invites";
+import { weekFiguresFor } from "@/lib/accountability-server";
 import {
   ACTIVE_STATUSES,
   ago,
@@ -32,6 +33,7 @@ async function getCreatorTiles(access: Access, now: Date): Promise<CreatorTile[]
     location: access.has("creatorInfo.location"),
     activity: access.has("creatorInfo.activity"),
     invite: access.has("creatorInfo.invite"),
+    contract: access.has("creatorInfo.contract"),
   };
   const creators = await db.creator.findMany({
     where: creatorWhere(access),
@@ -49,6 +51,12 @@ async function getCreatorTiles(access: Access, now: Date): Promise<CreatorTile[]
       lastLoginAt: true,
       preferredContact: true,
       timezone: true,
+      contract: see.contract,
+      // Groups show to the team as tags; creators never see them
+      groupMemberships: {
+        select: { group: { select: { id: true, name: true, color: true } } },
+        orderBy: { group: { name: "asc" } },
+      },
       requests: {
         where: { status: { in: [...ACTIVE_STATUSES, "APPROVED"] } },
         select: {
@@ -70,7 +78,7 @@ async function getCreatorTiles(access: Access, now: Date): Promise<CreatorTile[]
   });
 
   const ids = creators.map((c) => c.id);
-  const [overrides, creatorMessages] = await Promise.all([
+  const [overrides, creatorMessages, tickers] = await Promise.all([
     db.creatorReminderOverride.findMany({
       where: { agencyId, creatorId: { in: ids } },
       select: { creatorId: true, isPaused: true, pauseResumeAt: true },
@@ -84,6 +92,10 @@ async function getCreatorTiles(access: Access, now: Date): Promise<CreatorTile[]
       },
       select: { creatorId: true, readBy: true },
     }),
+    // This week's overdue figure for salaried creators (settled hourly by the cron)
+    see.contract
+      ? weekFiguresFor(creators.map((c) => ({ id: c.id, timezone: c.timezone, contract: c.contract })), now)
+      : Promise.resolve(new Map<string, { percent: number; strikes: number; capped: boolean }>()),
   ]);
 
   const unread = new Map<string, number>();
@@ -124,6 +136,8 @@ async function getCreatorTiles(access: Access, now: Date): Promise<CreatorTile[]
       name: c.name,
       email: see.email ? c.email : null,
       phone: see.phone ? c.phone : null,
+      groups: c.groupMemberships.map((m) => m.group),
+      ticker: tickers.get(c.id) ?? null,
       archived: c.archivedAt !== null,
       inviteStatus,
       invite:

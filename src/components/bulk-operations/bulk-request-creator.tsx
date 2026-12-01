@@ -44,11 +44,14 @@ import { format, addDays, parseISO } from "date-fns";
 import { ProgressTracker } from "./progress-tracker";
 import { cn } from "@/lib/utils";
 import { parseTokens } from "@/lib/bulk-operations";
+import { nameTheySee } from "@/lib/creator-name";
 
 // Types
 interface Creator {
   id: string;
   name: string;
+  /** The name they see; absent when this person may not see it */
+  portalName?: string | null;
   email: string;
   groups?: string[];
   tags?: string[];
@@ -261,7 +264,8 @@ export function BulkRequestCreator({
       if (useTokens) {
         const tokenData = {
           creator: {
-            name: creator.name,
+            // What the creator will read: the name they see
+            name: nameTheySee({ name: creator.name, portalName: creator.portalName ?? null }),
             email: creator.email,
           },
           due_date: dueDate,
@@ -310,9 +314,10 @@ export function BulkRequestCreator({
         let itemDescription = description;
 
         if (useTokens) {
+          // {{creator.name}} is left for the server, which fills in the name
+          // the creator sees (this list may not carry it)
           const tokenData = {
             creator: {
-              name: creator.name,
               email: creator.email,
             },
             due_date: dueDate,

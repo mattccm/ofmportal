@@ -18,6 +18,7 @@ import { scheduleRemindersForRequest } from "@/lib/auto-reminder-scheduler";
 import { z } from "zod";
 import { addDaysToKey, dayFromInput, dueFromDay, dueInDays, parseDueInput, type DayKey, type Due } from "@/lib/due";
 import { staffTimeZone } from "@/lib/due-server";
+import { nameTheySee } from "@/lib/creator-name";
 
 interface BulkRequestResult {
   creatorId: string;
@@ -135,7 +136,8 @@ export async function POST(req: NextRequest) {
           if (validatedData.personalization?.enabled) {
             const tokenData = {
               creator: {
-                name: creator.name,
+                // The creator reads these: the name they see, never the team's name
+                name: nameTheySee(creator),
                 // A hidden email never reaches a title through a token
                 email: access.has("creatorInfo.email") ? creator.email : "",
               },
@@ -246,13 +248,13 @@ export async function POST(req: NextRequest) {
               email: () =>
                 sendNewRequestEmail({
                   to: creator.email,
-                  creatorName: creator.name,
+                  creatorName: nameTheySee(creator),
                   requestTitle: validatedData.requests.find(
                     (r) => r.creatorId === result.creatorId
                   )?.title || "New Content Request",
                   portalLink,
                 }),
-              sms: (to) => sendContentRequestSms({ to, creatorName: creator.name, portalLink }),
+              sms: (to) => sendContentRequestSms({ to, creatorName: nameTheySee(creator), portalLink }),
             }
           );
         })

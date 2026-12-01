@@ -6,6 +6,7 @@ import { z } from "zod";
 import { rateLimitAsync, RATE_LIMITS, getClientIp } from "@/lib/rate-limit";
 import { createCreatorSessionToken } from "@/lib/portal-auth";
 import { checkCreatorCode } from "@/lib/creator-two-factor";
+import { nameTheySee } from "@/lib/creator-name";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -126,7 +127,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       token: sessionToken,
       creatorId: creator.id,
-      name: creator.name,
+      name: nameTheySee(creator),
       email: creator.email,
       onboardingCompleted: !!creator.onboardingCompletedAt,
     });

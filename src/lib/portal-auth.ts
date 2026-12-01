@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import type { RequestStatus } from "@prisma/client";
 import { randomBytes } from "crypto";
+import { nameTheySee } from "@/lib/creator-name";
 
 // Session configuration
 const SESSION_DURATION_DAYS = 30;
@@ -49,7 +50,12 @@ export function isCreatorPseudoEmail(email: string | null | undefined): boolean 
 export interface AuthenticatedCreator {
   id: string;
   agencyId: string;
+  /** The team's name for them: staff-side effects only (logs, webhooks, team notifications) */
   name: string;
+  /** What the creator sees and is called by (null = same as name) */
+  portalName: string | null;
+  /** nameTheySee(): anything that goes back to the creator uses this */
+  displayName: string;
   email: string;
   avatar?: string | null;
 }
@@ -95,6 +101,7 @@ export async function validateCreatorSession(
       id: true,
       agencyId: true,
       name: true,
+      portalName: true,
       email: true,
       avatar: true,
     },
@@ -120,7 +127,7 @@ export async function validateCreatorSession(
 
   return {
     success: true,
-    creator,
+    creator: { ...creator, displayName: nameTheySee(creator) },
   };
 }
 

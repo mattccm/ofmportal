@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import { EmailEditor, EMAIL_VARIABLES } from "@/components/email/email-editor";
 import { RecipientPicker, type Creator } from "@/components/email/recipient-picker";
+import { nameTheySee } from "@/lib/creator-name";
 
 // Email template presets
 const EMAIL_TEMPLATES = [
@@ -222,7 +223,8 @@ export default function EmailComposePage() {
     (creator: Creator | null): Record<string, string> => {
       const now = new Date();
       return {
-        "creator.name": creator?.name || "John Smith",
+        // The email calls them by the name they see
+        "creator.name": creator ? nameTheySee({ name: creator.name, portalName: creator.portalName ?? null }) : "John Smith",
         "creator.email": creator?.email || "john@example.com",
         "creator.phone": creator?.phone || "+1 555-0123",
         "agency.name": "Your Agency", // Would come from session

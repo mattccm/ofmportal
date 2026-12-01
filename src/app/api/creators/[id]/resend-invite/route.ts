@@ -5,6 +5,7 @@ import { sendCreatorInviteEmail } from "@/lib/email";
 import { sendCreatorInviteSms } from "@/lib/sms";
 import { deliver } from "@/lib/messaging-server";
 import { creatorInvite, creatorInviteLink, newInviteToken } from "@/lib/invites";
+import { nameTheySee } from "@/lib/creator-name";
 
 // POST - Resend invite to creator
 export async function POST(
@@ -89,12 +90,12 @@ export async function POST(
         email: () =>
           sendCreatorInviteEmail({
             to: creator.email,
-            creatorName: creator.name,
+            creatorName: nameTheySee(creator),
             agencyName: creator.agency?.name || "Your Agency",
             inviteLink: inviteUrl,
             agencyId: session.user.agencyId,
           }),
-        sms: (to) => sendCreatorInviteSms({ to, creatorName: creator.name, inviteLink: inviteUrl }),
+        sms: (to) => sendCreatorInviteSms({ to, creatorName: nameTheySee(creator), inviteLink: inviteUrl }),
       }
     );
     if (!sent.email && !sent.sms) {

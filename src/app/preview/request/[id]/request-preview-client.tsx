@@ -11,7 +11,10 @@ export interface SavedRequestPreview {
   request: CreatorRequestData;
   uploads?: UploadFile[];
   comments?: Comment[];
+  /** The team's name for the creator: labels the preview for staff */
   creatorName?: string;
+  /** The name the creator sees: what their own screen shows */
+  nameTheySee?: string;
 }
 
 function browserTimeZone(): string {
@@ -42,6 +45,7 @@ export function RequestPreviewClient({ saved, waitForDraft }: { saved: SavedRequ
   }, [waitForDraft]);
 
   const name = shown?.creatorName;
+  const seen = shown?.nameTheySee || name;
   const preview = React.useMemo(
     () => (shown ? { request: shown.request, uploads: shown.uploads, comments: shown.comments } : null),
     [shown]
@@ -50,7 +54,7 @@ export function RequestPreviewClient({ saved, waitForDraft }: { saved: SavedRequ
   return (
     <BrandingProvider>
       <CreatorChrome
-        creator={{ name: name || "Creator preview", email: name ? `What ${name.split(" ")[0]} sees` : "What a creator sees" }}
+        creator={{ name: seen || "Creator preview", email: name ? `What ${name.split(" ")[0]} sees` : "What a creator sees" }}
         pathname={`/creator/requests/${shown?.request.id ?? "preview"}`}
         viewerTz={tz}
         onLogout={() => toast("This is a preview: only the request works here.")}

@@ -8,6 +8,7 @@ import { createCreatorSessionToken } from "@/lib/portal-auth";
 import { dispatchWebhookEvent } from "@/lib/webhooks";
 import { creatorInvite } from "@/lib/invites";
 import { captureCreatorTimeZone } from "@/lib/due-server";
+import { nameTheySee } from "@/lib/creator-name";
 
 const setupSchema = z.object({
   token: z.string().min(1),
@@ -113,7 +114,7 @@ export async function POST(req: NextRequest) {
         ? {
             token: sessionToken,
             creatorId: creator.id,
-            name: creator.name,
+            name: nameTheySee(creator),
             email: creator.email,
             onboardingCompleted: !!creator.onboardingCompletedAt,
           }

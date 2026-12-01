@@ -3,6 +3,7 @@ import { parseJsonBody } from "@/lib/api";
 import { db } from "@/lib/db";
 import { rateLimitAsync, RATE_LIMITS, getClientIp } from "@/lib/rate-limit";
 import bcrypt from "bcryptjs";
+import { nameTheySee } from "@/lib/creator-name";
 
 export async function POST(req: NextRequest) {
   try {
@@ -224,6 +225,7 @@ export async function GET(req: NextRequest) {
       select: {
         id: true,
         name: true,
+        portalName: true,
         inviteSentAt: true,
       },
     });
@@ -245,7 +247,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       valid: true,
-      name: creator.name,
+      name: nameTheySee(creator),
       type: "creator",
     });
   } catch (error) {

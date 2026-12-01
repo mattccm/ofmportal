@@ -15,6 +15,7 @@ import {
 } from "@/lib/bulk-operations";
 import { deleteUnreferencedStorageObjects } from "@/lib/media-refs";
 import { broadcastAgencyNotification, broadcastRequestUpdate } from "@/lib/realtime-broadcast";
+import { nameTheySee } from "@/lib/creator-name";
 
 // Enhanced schema supporting both simple and advanced bulk review
 const bulkReviewSchema = z.object({
@@ -35,6 +36,7 @@ interface NotificationGroup {
   creator: {
     id: string;
     name: string;
+    portalName: string | null;
     email: string;
     phone: string | null;
     preferredContact: string;
@@ -294,19 +296,19 @@ export async function POST(req: NextRequest) {
           { agencyId: request.agencyId, creator, request },
           action === "approve"
             ? {
-                email: () => sendContentApprovedEmail({ to: creator.email, creatorName: creator.name, requestTitle: request.title }),
-                sms: (to) => sendContentApprovedSms({ to, creatorName: creator.name, requestTitle: request.title }),
+                email: () => sendContentApprovedEmail({ to: creator.email, creatorName: nameTheySee(creator), requestTitle: request.title }),
+                sms: (to) => sendContentApprovedSms({ to, creatorName: nameTheySee(creator), requestTitle: request.title }),
               }
             : {
                 email: () =>
                   sendRevisionRequestEmail({
                     to: creator.email,
-                    creatorName: creator.name,
+                    creatorName: nameTheySee(creator),
                     requestTitle: request.title,
                     feedback: notes || "Please review and resubmit your content.",
                     portalLink,
                   }),
-                sms: (to) => sendRevisionRequestSms({ to, creatorName: creator.name, requestTitle: request.title, portalLink }),
+                sms: (to) => sendRevisionRequestSms({ to, creatorName: nameTheySee(creator), requestTitle: request.title, portalLink }),
               }
         ).then(() => undefined)
       );

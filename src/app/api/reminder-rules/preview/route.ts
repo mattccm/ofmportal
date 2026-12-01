@@ -23,7 +23,7 @@ export async function GET() {
       db.creator.findMany({
         where: { ...creatorWhere(access), archivedAt: null },
         orderBy: { name: "asc" },
-        select: { id: true, name: true, preferredContact: true, timezone: true, phone: true },
+        select: { id: true, name: true, portalName: true, preferredContact: true, timezone: true, phone: true },
       }),
       db.creatorReminderOverride.findMany({
         where: { agencyId },
@@ -46,6 +46,7 @@ export async function GET() {
     const seePrefs = access.has("creatorInfo.preferences");
     const seeLocation = access.has("creatorInfo.location");
     const seePhone = access.has("creatorInfo.phone");
+    const seePortalName = access.has("creatorInfo.portalName");
     const byCreator = new Map(overrides.map((o) => [o.creatorId, o]));
     return NextResponse.json({
       sender,
@@ -57,6 +58,8 @@ export async function GET() {
         return {
           id: c.id,
           name: c.name,
+          // The name the reminder calls them
+          ...(seePortalName ? { portalName: c.portalName } : {}),
           ...(seePrefs ? { preferredContact: c.preferredContact } : {}),
           ...(seeLocation ? { timezone: c.timezone } : {}),
           ...(seePhone ? { hasPhone: !!c.phone } : {}),

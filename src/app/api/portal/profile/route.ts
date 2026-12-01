@@ -7,6 +7,7 @@ import type { Prisma } from "@prisma/client";
 import { validateCreatorSession } from "@/lib/portal-auth";
 import { cleanBrowserTimeZone } from "@/lib/due";
 import { reanchorCreatorDueDates } from "@/lib/due-server";
+import { cleanPortalName, nameTheySee } from "@/lib/creator-name";
 
 const updateProfileSchema = z.object({
   name: z.string().min(1).optional(),
@@ -33,6 +34,7 @@ export async function GET(req: NextRequest) {
       select: {
         id: true,
         name: true,
+        portalName: true,
         email: true,
         phone: true,
         avatar: true,
@@ -49,14 +51,18 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Creator not found" }, { status: 404 });
     }
 
-    // Surface notification prefs (stored in contentPreferences JSON) as booleans
-    const prefs =
-      (creator.contentPreferences as Record<string, unknown>) || {};
+    // Surface notification prefs (stored in contentPreferences JSON) as booleans.
+    // contentPreferences itself never goes to the creator: it also holds the
+    // team's private notes about them. Nor does the team's name for them: name
+    // is the name they see.
+    const { contentPreferences, portalName: _portalName, ...profile } = creator;
+    const prefs = (contentPreferences as Record<string, unknown>) || {};
     const notifications =
       (prefs.notifications as Record<string, unknown>) || {};
 
     return NextResponse.json({
-      ...creator,
+      ...profile,
+      name: nameTheySee(creator),
       emailNotifications: notifications.email !== false,
       smsNotifications: notifications.sms === true,
       onboardingCompleted: !!creator.onboardingCompletedAt,
@@ -119,11 +125,19 @@ export async function PUT(req: NextRequest) {
       } as Prisma.InputJsonValue;
     }
 
+    // Their name: when the team calls them something else (a portal name is
+    // set), the creator edits the name they see, never the team's name for them
+    const nameUpdate = updates.name
+      ? authResult.creator.portalName
+        ? { portalName: cleanPortalName(updates.name, authResult.creator.name) }
+        : { name: updates.name }
+      : {};
+
     // Update creator profile
-    const updatedCreator = await db.creator.update({
+    const updated = await db.creator.update({
       where: { id: authResult.creator.id },
       data: {
-        ...(updates.name && { name: updates.name }),
+        ...nameUpdate,
         ...(updates.phone !== undefined && { phone: updates.phone }),
         ...(updates.timezone && { timezone: updates.timezone }),
         ...(updates.avatar !== undefined && { avatar: updates.avatar }),
@@ -138,6 +152,7 @@ export async function PUT(req: NextRequest) {
       select: {
         id: true,
         name: true,
+        portalName: true,
         email: true,
         phone: true,
         avatar: true,
@@ -151,7 +166,8 @@ export async function PUT(req: NextRequest) {
       await reanchorCreatorDueDates(authResult.creator.id, updates.timezone, before.timezone);
     }
 
-    return NextResponse.json(updatedCreator);
+    const { portalName: _portalName, ...updatedCreator } = updated;
+    return NextResponse.json({ ...updatedCreator, name: nameTheySee(updated) });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(

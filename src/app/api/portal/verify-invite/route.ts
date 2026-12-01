@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { creatorInvite } from "@/lib/invites";
+import { nameTheySee } from "@/lib/creator-name";
 
 export async function GET(req: NextRequest) {
   try {
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       valid: true,
       id: creator.id,
-      name: creator.name,
+      name: nameTheySee(creator),
       email: creator.email,
       agencyName: creator.agency.name,
     });

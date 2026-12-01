@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { creatorWhere, requireAccess } from "@/lib/access/server";
 import { db } from "@/lib/db";
 import { sendEmail, buildBulkEmailVariables, renderBulkEmail } from "@/lib/email";
+import { nameTheySee } from "@/lib/creator-name";
 import { z } from "zod";
 import { getAppUrl } from "@/lib/app-url";
 
@@ -63,6 +64,7 @@ export async function POST(req: NextRequest) {
       select: {
         id: true,
         name: true,
+        portalName: true,
         email: true,
         phone: true,
       },
@@ -169,7 +171,7 @@ export async function POST(req: NextRequest) {
       try {
         // Prepare variables for this recipient
         const variables = buildBulkEmailVariables({
-          creatorName: creator.name,
+          creatorName: nameTheySee(creator),
           creatorEmail: creator.email,
           creatorPhone: creator.phone,
           agencyName: agency.name,

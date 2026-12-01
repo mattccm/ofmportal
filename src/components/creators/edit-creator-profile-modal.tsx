@@ -49,6 +49,8 @@ const CONTACT_METHODS = [
 interface Creator {
   id: string;
   name: string;
+  /** What the creator sees; undefined when the role can't see it */
+  portalName?: string | null;
   email: string | null;
   phone: string | null;
   avatar: string | null;
@@ -81,6 +83,7 @@ export function EditCreatorProfileModal({
     location: can("creatorInfo.location"),
     preferences: can("creatorInfo.preferences"),
     invite: can("creatorInfo.invite"),
+    portalName: can("creatorInfo.portalName"),
   };
   const showContactTab = see.email || see.phone || see.location || see.preferences;
   const [activeTab, setActiveTab] = useState("profile");
@@ -90,6 +93,7 @@ export function EditCreatorProfileModal({
   // Form state
   const [formData, setFormData] = useState({
     name: creator.name,
+    portalName: creator.portalName ?? "",
     email: creator.email ?? "",
     phone: creator.phone || "",
     timezone: creator.timezone || "UTC",
@@ -121,6 +125,7 @@ export function EditCreatorProfileModal({
         // Only the details this role can see are sent
         body: JSON.stringify({
           name: formData.name,
+          ...(see.portalName ? { portalName: formData.portalName.trim() || null } : {}),
           ...(see.email ? { email: formData.email } : {}),
           ...(see.phone ? { phone: formData.phone || null } : {}),
           ...(see.location ? { timezone: formData.timezone } : {}),
@@ -309,8 +314,29 @@ export function EditCreatorProfileModal({
                 value={formData.name}
                 onChange={(e) => handleInputChange("name", e.target.value)}
                 placeholder="Creator's full name"
+                aria-describedby="name-hint"
               />
+              <p id="name-hint" className="text-xs text-muted-foreground">
+                What the team calls them, everywhere in CCM.
+              </p>
             </div>
+
+            {see.portalName && (
+            <div className="space-y-2">
+              <Label htmlFor="portalName">Name they see</Label>
+              <Input
+                id="portalName"
+                value={formData.portalName}
+                onChange={(e) => handleInputChange("portalName", e.target.value)}
+                placeholder={formData.name || "Same as their name"}
+                aria-describedby="portalName-hint"
+              />
+              <p id="portalName-hint" className="text-xs text-muted-foreground">
+                Their portal, emails and texts use this instead, for example their real name when the team uses a stage
+                name. Leave it empty to use the name above.
+              </p>
+            </div>
+            )}
 
             {/* Notes */}
             {see.notes && (

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { useFlipLayout } from "@/components/title-wall";
 import { cn } from "@/lib/utils";
+import { fmtPercent } from "@/lib/accountability";
 import type { CreatorStatus } from "./insights";
 import { EmptyLine, Initials, Pill, UnreadCount } from "./people-ui";
 import { CreatorInviteActions, type CreatorInviteUiState } from "./creator-invite-actions";
@@ -24,6 +25,10 @@ export interface CreatorTile {
   /** null when the viewer's role can't see it */
   email: string | null;
   phone: string | null;
+  /** Creator groups, shown to the team as tags (never to the creator) */
+  groups: { id: string; name: string; color: string | null }[];
+  /** This week's overdue ticker for a salaried creator; null without one (or without the permission) */
+  ticker: { percent: number; strikes: number; capped: boolean } | null;
   archived: boolean;
   inviteStatus: string;
   /** Set until the creator accepts: the invite's state and when its link expires */
@@ -259,8 +264,28 @@ function CreatorCard({
         <Initials name={c.name} />
       </div>
       <p className="text-[15px] leading-snug text-ink">{c.sentence}</p>
-      <div>
+      {c.ticker && (
+        <p className="text-[13px] text-ink-2">
+          Overdue ticker:{" "}
+          <span className={cn("font-semibold tabular-nums", c.ticker.percent > 0 ? "text-late" : "text-ink")}>
+            {c.ticker.percent > 0 ? `−${fmtPercent(c.ticker.percent)}` : "0%"}
+          </span>{" "}
+          this week
+          {c.ticker.strikes > 0 ? ` (${c.ticker.strikes} late)` : ""}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5">
         <Pill tone={c.status.tone}>{c.status.label}</Pill>
+        {c.groups.map((g) => (
+          <span
+            key={g.id}
+            className="inline-flex h-[22px] items-center gap-1.5 rounded-[6px] border border-ctl px-2 text-[12.5px] font-semibold text-ink-2"
+          >
+            <span aria-hidden="true" className="size-2 rounded-full bg-ink-2" style={g.color ? { backgroundColor: g.color } : undefined} />
+            <span className="sr-only">Group: </span>
+            {g.name}
+          </span>
+        ))}
       </div>
       {(canMessage || (showInvite && c.invite) || (!c.archived && canRequest)) && (
       <div className="relative z-[1] mt-auto flex flex-wrap gap-2 pt-1">

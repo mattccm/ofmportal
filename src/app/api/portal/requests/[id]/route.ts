@@ -141,7 +141,7 @@ export async function GET(
     ]);
 
     // Transform comments for the frontend
-    const transformedComments = comments.map((comment) => serializeCreatorComment(comment, creator.name));
+    const transformedComments = comments.map((comment) => serializeCreatorComment(comment, creator.displayName));
 
     return NextResponse.json({
       request,

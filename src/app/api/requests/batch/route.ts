@@ -8,6 +8,7 @@ import { deliver, requestMessagingFor } from "@/lib/messaging-server";
 import { scheduleRemindersForRequest } from "@/lib/auto-reminder-scheduler";
 import { dueLong, parseDueInput } from "@/lib/due";
 import { staffTimeZone } from "@/lib/due-server";
+import { nameTheySee } from "@/lib/creator-name";
 
 // Template fields may be stored as a JSON string; always return an array
 function parseTemplateFields(raw: unknown): unknown[] {
@@ -257,6 +258,7 @@ async function sendBatchNotifications(
     creator: {
       id: string;
       name: string;
+      portalName: string | null;
       email: string;
       phone: string | null;
       preferredContact: string;
@@ -284,7 +286,7 @@ async function sendBatchNotifications(
             email: () =>
               sendContentRequestEmail({
                 to: request.creator.email,
-                creatorName: request.creator.name,
+                creatorName: nameTheySee(request.creator),
                 agencyName,
                 requestTitle: request.title,
                 dueDate,
@@ -293,7 +295,7 @@ async function sendBatchNotifications(
             sms: (to) =>
               sendContentRequestSms({
                 to,
-                creatorName: request.creator.name,
+                creatorName: nameTheySee(request.creator),
                 requestTitle: request.title,
                 portalLink,
               }),

@@ -56,6 +56,7 @@ import { CommunicationStatus } from "@/components/creators/communication-status"
 import { CommunicationPreferencesForm } from "@/components/creators/communication-preferences-form";
 import { ContactCreatorModal } from "@/components/creators/contact-creator-modal";
 import { EditCreatorProfileModal } from "@/components/creators/edit-creator-profile-modal";
+import { CreatorContractPanel } from "@/components/creators/contract-panel";
 import { CreatorUploads, type VaultUpload } from "@/components/creators/creator-uploads";
 import { OnTimeChart, type OnTimePoint } from "@/components/creators/on-time-chart";
 import { CreatorInviteActions, type CreatorInviteUiState } from "@/components/creators/creator-invite-actions";
@@ -86,6 +87,10 @@ export interface ProfileData {
   creator: {
     id: string;
     name: string;
+    /** The name the creator sees (null = same as name); undefined when the role can't see it */
+    portalName?: string | null;
+    /** Creator groups, shown to the team as tags (never to the creator) */
+    groups: { id: string; name: string; color: string | null }[];
     email: string | null;
     phone: string | null;
     avatar: string | null;
@@ -194,6 +199,8 @@ export function CreatorVaultClient({
     preferences: can("creatorInfo.preferences"),
     notes: can("creatorInfo.notes"),
     activity: can("creatorInfo.activity") && can("activity.view"),
+    contract: can("creatorInfo.contract"),
+    editContract: can("creators.contract"),
   };
   const tabs = [
     may.content && "uploads",
@@ -474,6 +481,30 @@ export function CreatorVaultClient({
             </h1>
             <Pill tone={status.tone}>{status.label}</Pill>
           </div>
+          {creator.portalName && (
+            <p className="mt-1.5 text-[15px] text-ink-2">
+              Sees <span className="font-semibold text-ink">{creator.portalName}</span> in their portal, emails and texts
+            </p>
+          )}
+          {creator.groups.length > 0 && (
+            <ul aria-label="Groups (the team only)" className="mt-3 flex flex-wrap gap-1.5">
+              {creator.groups.map((g) => (
+                <li key={g.id}>
+                  <Link
+                    href="/dashboard/creators/groups"
+                    className="inline-flex h-[24px] items-center gap-1.5 rounded-[6px] border border-ctl px-2 text-[12.5px] font-semibold text-ink-2 hover:border-ctl-hi hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-2 rounded-full bg-ink-2"
+                      style={g.color ? { backgroundColor: g.color } : undefined}
+                    />
+                    {g.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
           <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 xl:grid-cols-5">
             {creator.preferredContact && (
               <div>
@@ -698,6 +729,8 @@ export function CreatorVaultClient({
         )}
       </section>
       <p ref={liveRef} className="sr-only" aria-live="polite" />
+
+      {may.contract && <CreatorContractPanel creatorId={creator.id} first={first} canEdit={may.editContract} />}
 
       {may.requests && (
       <Shelf
@@ -1059,7 +1092,7 @@ export function CreatorVaultClient({
       <ContactCreatorModal
         open={contactOpen}
         onOpenChange={setContactOpen}
-        creator={{ id: creator.id, name: creator.name, email: creator.email }}
+        creator={{ id: creator.id, name: creator.name, portalName: creator.portalName, email: creator.email }}
         preferences={prefs}
         senderName={currentUser.name}
         onSend={async (payload) => {

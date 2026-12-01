@@ -33,6 +33,8 @@ import { cn } from "@/lib/utils";
 export interface Creator {
   id: string;
   name: string;
+  /** The name they see; absent when unset or the role can't see it */
+  portalName?: string | null;
   /** Absent when the role can't see creators' email */
   email?: string;
   phone?: string | null;

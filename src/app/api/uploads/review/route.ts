@@ -8,6 +8,7 @@ import {
 } from "@/lib/email";
 import { sendContentApprovedSms, sendRevisionRequestSms } from "@/lib/sms";
 import { deliver } from "@/lib/messaging-server";
+import { nameTheySee } from "@/lib/creator-name";
 
 const reviewSchema = z.object({
   uploadId: z.string().min(1, "Upload ID is required"),
@@ -159,13 +160,13 @@ export async function POST(req: NextRequest) {
             email: () =>
               sendContentApprovedEmail({
                 to: upload.creator.email,
-                creatorName: upload.creator.name,
+                creatorName: nameTheySee(upload.creator),
                 requestTitle: upload.request.title,
               }),
             sms: (to) =>
               sendContentApprovedSms({
                 to,
-                creatorName: upload.creator.name,
+                creatorName: nameTheySee(upload.creator),
                 requestTitle: upload.request.title,
               }),
           }
@@ -189,7 +190,7 @@ export async function POST(req: NextRequest) {
           email: () =>
             sendRevisionRequestEmail({
               to: upload.creator.email,
-              creatorName: upload.creator.name,
+              creatorName: nameTheySee(upload.creator),
               requestTitle: upload.request.title,
               feedback: notes || "Please review and resubmit.",
               portalLink,
@@ -197,7 +198,7 @@ export async function POST(req: NextRequest) {
           sms: (to) =>
             sendRevisionRequestSms({
               to,
-              creatorName: upload.creator.name,
+              creatorName: nameTheySee(upload.creator),
               requestTitle: upload.request.title,
               portalLink,
             }),

@@ -6,6 +6,7 @@ import { sendRevisionRequestEmail } from "@/lib/email";
 import { sendRevisionRequestSms } from "@/lib/sms";
 import { deliver } from "@/lib/messaging-server";
 import { dispatchWebhookEvent } from "@/lib/webhooks";
+import { nameTheySee } from "@/lib/creator-name";
 
 const rejectSchema = z.object({
   uploadIds: z.array(z.string()).min(1),
@@ -116,7 +117,7 @@ export async function POST(req: NextRequest) {
           email: () =>
             sendRevisionRequestEmail({
               to: request.creator.email,
-              creatorName: request.creator.name,
+              creatorName: nameTheySee(request.creator),
               requestTitle: request.title,
               feedback: reason,
               portalLink,
@@ -125,7 +126,7 @@ export async function POST(req: NextRequest) {
           sms: (to) =>
             sendRevisionRequestSms({
               to,
-              creatorName: request.creator.name,
+              creatorName: nameTheySee(request.creator),
               requestTitle: request.title,
               portalLink,
             }),
