@@ -21,13 +21,37 @@
 
 import { addDaysToKey, daysBetweenKeys, isDayKey, type DayKey } from "./due";
 
-export const PAY_TYPES = ["salary", "revenueShare", "other"] as const;
+export const PAY_TYPES = ["salary", "commission", "other"] as const;
 export type PayType = (typeof PAY_TYPES)[number];
 export const PAY_TYPE_LABEL: Record<PayType, string> = {
   salary: "Salary",
-  revenueShare: "Revenue share",
+  commission: "Commission",
   other: "Other",
 };
+
+/**
+ * A commission creator is paid by the platform and sends a payslip
+ * screenshot; the agency invoices them its share of each payout
+ * (CreatorPayout rows, amounts in cents).
+ */
+export interface Commission {
+  /** The agency's share of each payout, in percent */
+  percent: number;
+  /** The currency payouts usually arrive in */
+  currency: string;
+  /** The template of their payslip task; null = any request with "payslip" in its name */
+  payslipTemplateId: string | null;
+  /** Invoices are due this many days after they're sent */
+  dueDays: number;
+}
+
+/** The agency's share of a payout, in cents (rounded to the cent) */
+export function commissionCents(amountCents: number, percent: number): number {
+  return Math.round((amountCents * percent) / 100);
+}
+
+export const PAYOUT_STATUSES = ["open", "invoiced", "paid"] as const;
+export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
 
 export const RATE_PERIODS = ["week", "month"] as const;
 export type RatePer = (typeof RATE_PERIODS)[number];
@@ -90,6 +114,8 @@ export interface CreatorContract {
   /** Oldest first; empty when no pay is set */
   rates: Rate[];
   accountability: Accountability | null;
+  /** The agency's split, for commission creators */
+  commission: Commission | null;
 }
 
 export const CURRENCIES = ["USD", "GBP", "EUR", "AUD", "CAD", "ARS"] as const;
@@ -127,7 +153,19 @@ const obj = (v: unknown): Record<string, unknown> | null =>
 export function readContract(raw: unknown): CreatorContract | null {
   const o = obj(raw);
   if (!o) return null;
-  const type = (PAY_TYPES as readonly string[]).includes(o.type as string) ? (o.type as PayType) : "other";
+  // "revenueShare" was the first name for commission
+  const rawType = o.type === "revenueShare" ? "commission" : o.type;
+  const type = (PAY_TYPES as readonly string[]).includes(rawType as string) ? (rawType as PayType) : "other";
+  const cm = obj(o.commission);
+  const commission: Commission | null =
+    cm && Number(cm.percent) > 0
+      ? {
+          percent: num(cm.percent, 0, 100, 0),
+          currency: typeof cm.currency === "string" && /^[A-Z]{3}$/.test(cm.currency) ? cm.currency : "USD",
+          payslipTemplateId: typeof cm.payslipTemplateId === "string" && cm.payslipTemplateId ? cm.payslipTemplateId : null,
+          dueDays: Math.round(num(cm.dueDays, 0, 365, 7)),
+        }
+      : null;
   // An early contract held a single `rate` with no start day
   const old = obj(o.rate);
   const rawRates: unknown[] = Array.isArray(o.rates) ? o.rates : old ? [{ from: "2000-01-01", ...old }] : [];
@@ -185,7 +223,7 @@ export function readContract(raw: unknown): CreatorContract | null {
       showCreator: a.showCreator === true,
     };
   }
-  return { version: 1, type, rates, accountability };
+  return { version: 1, type, rates, accountability, commission: type === "commission" ? commission : null };
 }
 
 /** The rules in force, or null when this creator has no overdue ticker */

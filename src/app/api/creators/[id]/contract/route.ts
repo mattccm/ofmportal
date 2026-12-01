@@ -32,9 +32,19 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
     const contract = readContract(creator.contract);
     const ticker = contract ? await loadTicker(id) : null;
+    // Whoever can set contracts picks the payslip task from the agency's templates
+    const templates = gate.access.has("creators.contract")
+      ? await db.requestTemplate.findMany({
+          where: { agencyId: gate.access.agencyId },
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+          take: 500,
+        })
+      : [];
     return NextResponse.json({
       contract,
       ticker,
+      templates,
       today: todayIn(safeTimeZone(creator.timezone)),
     });
   } catch (error) {
@@ -87,6 +97,15 @@ const contractSchema = z.object({
       showCreator: z.boolean(),
     })
     .nullable(),
+  commission: z
+    .object({
+      percent: z.number().gt(0, "Enter the agency's share as a percent").max(100),
+      currency: z.enum(CURRENCIES),
+      payslipTemplateId: z.string().max(100).nullable(),
+      dueDays: z.number().int().min(0).max(365),
+    })
+    .nullable()
+    .optional(),
 });
 
 const bodySchema = z.object({ contract: contractSchema.nullable() });
@@ -106,6 +125,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         { error: parsed.error.issues[0]?.message ?? "Check the contract and try again" },
         { status: 400 }
       );
+    }
+    const payslipTemplateId = parsed.data.contract?.commission?.payslipTemplateId;
+    if (payslipTemplateId) {
+      const ok = await db.requestTemplate.count({ where: { id: payslipTemplateId, agencyId: access.agencyId } });
+      if (!ok) return NextResponse.json({ error: "Pick one of your templates for the payslip task" }, { status: 400 });
     }
     // Stored through readContract, so rates come out sorted and tidy
     const next: CreatorContract | null = parsed.data.contract

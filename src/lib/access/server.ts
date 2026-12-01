@@ -290,7 +290,7 @@ export const CREATOR_FIELDS: Record<string, string[]> = {
   "creatorInfo.content": ["uploads", "mediaItems"],
   "creatorInfo.activity": ["lastLoginAt", "lastActiveAt", "lastSeenAt"],
   "creatorInfo.portalName": ["portalName"],
-  "creatorInfo.contract": ["contract", "strikesSettledAt", "overdueStrikes"],
+  "creatorInfo.contract": ["contract", "strikesSettledAt", "overdueStrikes", "payouts"],
   "creatorInfo.invite": ["inviteToken", "inviteStatus", "inviteSentAt", "inviteLink", "inviteUrl", "inviteExpiresAt", "invite"],
 };
 

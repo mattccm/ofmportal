@@ -41,6 +41,7 @@ import {
   type WeekFigure,
 } from "@/lib/accountability";
 import type { StrikeRow, Ticker } from "@/lib/accountability-server";
+import { CommissionView } from "@/components/creators/commission-panel";
 
 const WEEKDAYS = WEEKDAY_NAMES;
 
@@ -48,6 +49,8 @@ interface Loaded {
   contract: CreatorContract | null;
   ticker: Ticker | null;
   today: string;
+  /** The agency's templates, to pick the payslip task from (only for who can set contracts) */
+  templates: { id: string; name: string }[];
 }
 
 function plural(n: number, one: string, many = `${one}s`) {
@@ -66,6 +69,7 @@ function rateLine(c: CreatorContract, today: string): string {
   const parts: string[] = [PAY_TYPE_LABEL[c.type]];
   const p = payOn(c.rates, today);
   if (p) parts.push(`${money(p.amount, p.currency)} a ${p.per}`);
+  if (c.commission) parts.push(`${fmtPercent(c.commission.percent)} to the agency`);
   return parts.join(" · ");
 }
 
@@ -94,11 +98,14 @@ export function rulesSentence(r: Accountability): string {
 export function CreatorContractPanel({
   creatorId,
   first,
+  invoiceName,
   canEdit,
 }: {
   creatorId: string;
   /** The team's first name for them */
   first: string;
+  /** The name an invoice goes to (the name they see) */
+  invoiceName: string;
   canEdit: boolean;
 }) {
   const [data, setData] = useState<Loaded | null>(null);
@@ -166,7 +173,19 @@ export function CreatorContractPanel({
       ) : (
         <div className="space-y-4">
           {contract.rates.length > 0 && <PayView contract={contract} ticker={ticker} today={data.today} />}
-          {ticker ? (
+          {contract.type === "commission" ? (
+            contract.commission ? (
+              <CommissionView
+                creatorId={creatorId}
+                commission={contract.commission}
+                invoiceName={invoiceName}
+                canEdit={canEdit}
+                today={data.today}
+              />
+            ) : (
+              <EmptyLine>Set the agency&apos;s share on the contract to record {first}&apos;s payouts.</EmptyLine>
+            )
+          ) : ticker ? (
             <TickerView ticker={ticker} creatorId={creatorId} canEdit={canEdit} onChange={load} />
           ) : (
             <EmptyLine>
@@ -184,6 +203,7 @@ export function CreatorContractPanel({
           first={first}
           initial={contract}
           today={data.today}
+          templates={data.templates ?? []}
           onClose={() => setEditing(false)}
           onSaved={(next) => {
             setData((d) => (d ? { ...d, contract: next.contract, ticker: next.ticker } : d));
@@ -495,6 +515,7 @@ function ContractDialog({
   first,
   initial,
   today,
+  templates,
   onClose,
   onSaved,
 }: {
@@ -502,11 +523,20 @@ function ContractDialog({
   first: string;
   initial: CreatorContract | null;
   today: string;
+  templates: { id: string; name: string }[];
   onClose: () => void;
   onSaved: (next: { contract: CreatorContract | null; ticker: Ticker | null }) => void;
 }) {
   const ids = useId();
   const [type, setType] = useState<PayType>(initial?.type ?? "salary");
+  // Commission: the share as typed, so it can be cleared while editing
+  const guessedPayslip = templates.find((t) => /payslip/i.test(t.name))?.id ?? null;
+  const [split, setSplit] = useState(initial?.commission ? String(initial.commission.percent) : "");
+  const [splitCurrency, setSplitCurrency] = useState(initial?.commission?.currency ?? "USD");
+  const [payslipTemplateId, setPayslipTemplateId] = useState<string | null>(
+    initial?.commission ? initial.commission.payslipTemplateId : guessedPayslip
+  );
+  const [dueDays, setDueDays] = useState(String(initial?.commission?.dueDays ?? 7));
   const [drafts, setDrafts] = useState<RateDraft[]>(() =>
     initial?.rates.length ? initial.rates.map(toDraft) : [emptyDraft(today)]
   );
@@ -540,11 +570,27 @@ function ContractDialog({
         toast.error("Fill in every step's percent and limit");
         return;
       }
+      let commission = null;
+      if (type === "commission") {
+        const pct = Number(split);
+        const days = Number(dueDays || "0");
+        if (!(pct > 0 && pct <= 100)) {
+          toast.error("Enter the agency's share as a percent, like 40");
+          return;
+        }
+        if (!Number.isInteger(days) || days < 0 || days > 365) {
+          toast.error("Payment terms are 0 to 365 days");
+          return;
+        }
+        commission = { percent: pct, currency: splitCurrency, payslipTemplateId, dueDays: days };
+      }
       body = {
         contract: {
           type,
-          rates,
+          // Commission creators are paid by the platform, not a rate
+          rates: type === "commission" ? [] : rates,
           accountability: type === "salary" ? rules : null,
+          commission,
         },
       };
     }
@@ -591,7 +637,79 @@ function ContractDialog({
             </Select>
           </div>
 
-          <RateEditor drafts={drafts} setDrafts={setDrafts} today={today} />
+          {type === "commission" ? (
+            <fieldset className="space-y-4 rounded-[10px] border border-line p-4">
+              <legend className="px-1 text-[15px] font-semibold text-ink">Commission</legend>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor={`${ids}-split`}>Agency&apos;s share of each payout</Label>
+                  <div className="flex items-center gap-1.5 text-sm text-ink-2">
+                    <Input
+                      id={`${ids}-split`}
+                      inputMode="decimal"
+                      className="w-24"
+                      placeholder="40"
+                      value={split}
+                      onChange={(e) => setSplit(e.target.value.replace(/[^\d.]/g, ""))}
+                    />
+                    %
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor={`${ids}-split-cur`}>Payouts usually come in</Label>
+                  <Select value={splitCurrency} onValueChange={setSplitCurrency}>
+                    <SelectTrigger id={`${ids}-split-cur`} className="w-[120px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CURRENCIES.map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor={`${ids}-payslip`}>Their payslip task</Label>
+                  <Select
+                    value={payslipTemplateId ?? "any"}
+                    onValueChange={(v) => setPayslipTemplateId(v === "any" ? null : v)}
+                  >
+                    <SelectTrigger id={`${ids}-payslip`} aria-describedby={`${ids}-payslip-hint`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="any">Any request named &ldquo;payslip&rdquo;</SelectItem>
+                      {templates.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p id={`${ids}-payslip-hint`} className="text-[13px] text-ink-2">
+                    Screenshots they upload there wait on their profile to be recorded.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor={`${ids}-due`}>Invoices are due in</Label>
+                  <div className="flex items-center gap-1.5 whitespace-nowrap text-sm text-ink-2">
+                    <Input
+                      id={`${ids}-due`}
+                      inputMode="numeric"
+                      className="w-20"
+                      value={dueDays}
+                      onChange={(e) => setDueDays(e.target.value.replace(/\D/g, ""))}
+                    />
+                    days
+                  </div>
+                </div>
+              </div>
+            </fieldset>
+          ) : (
+            <RateEditor drafts={drafts} setDrafts={setDrafts} today={today} />
+          )}
 
           {type === "salary" && (
             <div className="space-y-4 rounded-[10px] border border-line p-4">

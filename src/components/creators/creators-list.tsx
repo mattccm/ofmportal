@@ -29,6 +29,8 @@ export interface CreatorTile {
   groups: { id: string; name: string; color: string | null }[];
   /** This week's overdue ticker for a salaried creator; null without one (or without the permission) */
   ticker: { percent: number; strikes: number; capped: boolean } | null;
+  /** Commission still to invoice ("$624.68"); null when nothing is open (or without the permission) */
+  toInvoice: string | null;
   archived: boolean;
   inviteStatus: string;
   /** Set until the creator accepts: the invite's state and when its link expires */
@@ -272,6 +274,11 @@ function CreatorCard({
           </span>{" "}
           this week
           {c.ticker.strikes > 0 ? ` (${c.ticker.strikes} late)` : ""}
+        </p>
+      )}
+      {c.toInvoice && (
+        <p className="text-[13px] text-ink-2">
+          To invoice: <span className="font-semibold tabular-nums text-ink">{c.toInvoice}</span>
         </p>
       )}
       <div className="flex flex-wrap items-center gap-1.5">

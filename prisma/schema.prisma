@@ -318,6 +318,7 @@ model Agency {
   creatorGroups  CreatorGroup[]
   requests       ContentRequest[]
   overdueStrikes OverdueStrike[]
+  payouts        CreatorPayout[]
   templates      RequestTemplate[]
   reminders      ReminderConfig[]
   staffInvites   StaffInvite[]
@@ -422,6 +423,7 @@ model Creator {
   // Relations
   requests          ContentRequest[]
   overdueStrikes    OverdueStrike[]
+  payouts           CreatorPayout[]
   uploads           Upload[]
   groupMemberships  CreatorGroupMember[]
   pushSubscriptions PushSubscription[]
@@ -642,6 +644,43 @@ model ContentRequest {
 }
 
 // ============================================
+// CREATOR PAYOUTS (commission creators' payslips and the agency's invoices)
+// ============================================
+
+// Money a commission creator was paid (usually read off a payslip
+// screenshot) and the agency's share of it. Amounts are in cents. The split
+// is kept as it was when the payout was recorded.
+model CreatorPayout {
+  id              String    @id @default(cuid())
+  agencyId        String
+  agency          Agency    @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  creatorId       String
+  creator         Creator   @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  // The payslip screenshot it was read from
+  uploadId        String?   @unique
+  upload          Upload?   @relation(fields: [uploadId], references: [id], onDelete: SetNull)
+  receivedOn      DateTime  @db.Date
+  amountCents     Int
+  currency        String
+  reference       String?
+  percent         Float
+  commissionCents Int
+  // open (to invoice) | invoiced | paid
+  status          String    @default("open")
+  invoiceNumber   String?
+  invoicedAt      DateTime?
+  paidAt          DateTime?
+  note            String?
+  createdById     String?
+  createdByName   String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([creatorId, receivedOn])
+  @@index([agencyId, status])
+}
+
+// ============================================
 // OVERDUE STRIKES (salaried creators' overdue ticker)
 // ============================================
 
@@ -764,6 +803,8 @@ model Upload {
   comments    Comment[]
   annotations Annotation[]
   fingerprint ContentFingerprint?
+  // A payslip screenshot recorded as a commission payout
+  payout      CreatorPayout?
 
   uploadedAt DateTime?
   createdAt  DateTime  @default(now())

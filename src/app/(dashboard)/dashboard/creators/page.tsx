@@ -8,6 +8,8 @@ import { CreatorsList, type CreatorTile } from "@/components/creators/creators-l
 import { PageHead } from "@/components/creators/people-ui";
 import { creatorInvite } from "@/lib/invites";
 import { weekFiguresFor } from "@/lib/accountability-server";
+import { toInvoiceFor } from "@/lib/payouts-server";
+import { money } from "@/lib/accountability";
 import {
   ACTIVE_STATUSES,
   ago,
@@ -78,7 +80,7 @@ async function getCreatorTiles(access: Access, now: Date): Promise<CreatorTile[]
   });
 
   const ids = creators.map((c) => c.id);
-  const [overrides, creatorMessages, tickers] = await Promise.all([
+  const [overrides, creatorMessages, tickers, toInvoice] = await Promise.all([
     db.creatorReminderOverride.findMany({
       where: { agencyId, creatorId: { in: ids } },
       select: { creatorId: true, isPaused: true, pauseResumeAt: true },
@@ -96,6 +98,8 @@ async function getCreatorTiles(access: Access, now: Date): Promise<CreatorTile[]
     see.contract
       ? weekFiguresFor(creators.map((c) => ({ id: c.id, timezone: c.timezone, contract: c.contract })), now)
       : Promise.resolve(new Map<string, { percent: number; strikes: number; capped: boolean }>()),
+    // Commission still to invoice for commission creators
+    see.contract ? toInvoiceFor(ids) : Promise.resolve(new Map<string, Record<string, number>>()),
   ]);
 
   const unread = new Map<string, number>();
@@ -138,6 +142,10 @@ async function getCreatorTiles(access: Access, now: Date): Promise<CreatorTile[]
       phone: see.phone ? c.phone : null,
       groups: c.groupMemberships.map((m) => m.group),
       ticker: tickers.get(c.id) ?? null,
+      toInvoice: (() => {
+        const sums = Object.entries(toInvoice.get(c.id) ?? {}).filter(([, v]) => v > 0);
+        return sums.length ? sums.map(([cur, v]) => money(v / 100, cur)).join(" + ") : null;
+      })(),
       archived: c.archivedAt !== null,
       inviteStatus,
       invite:

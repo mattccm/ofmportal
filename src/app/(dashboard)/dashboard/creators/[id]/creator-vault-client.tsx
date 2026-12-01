@@ -730,7 +730,14 @@ export function CreatorVaultClient({
       </section>
       <p ref={liveRef} className="sr-only" aria-live="polite" />
 
-      {may.contract && <CreatorContractPanel creatorId={creator.id} first={first} canEdit={may.editContract} />}
+      {may.contract && (
+        <CreatorContractPanel
+          creatorId={creator.id}
+          first={first}
+          invoiceName={creator.portalName || creator.name}
+          canEdit={may.editContract}
+        />
+      )}
 
       {may.requests && (
       <Shelf
