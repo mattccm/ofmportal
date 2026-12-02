@@ -6,6 +6,7 @@ import { BrandingProvider } from "@/components/providers/branding-provider";
 import { CreatorChrome } from "@/components/portal/creator-chrome";
 import { CreatorRequestView, type Comment, type CreatorRequestData, type UploadFile } from "@/components/portal/creator-request-view";
 import { REQUEST_PREVIEW_MESSAGE } from "@/lib/template-request";
+import type { CustomPay } from "@/lib/customs-server";
 
 export interface SavedRequestPreview {
   request: CreatorRequestData;
@@ -15,6 +16,8 @@ export interface SavedRequestPreview {
   creatorName?: string;
   /** The name the creator sees: what their own screen shows */
   nameTheySee?: string;
+  /** A custom's pay under their custom-request clause (only for people who can see contracts) */
+  customPay?: CustomPay | null;
 }
 
 function browserTimeZone(): string {
@@ -47,7 +50,7 @@ export function RequestPreviewClient({ saved, waitForDraft }: { saved: SavedRequ
   const name = shown?.creatorName;
   const seen = shown?.nameTheySee || name;
   const preview = React.useMemo(
-    () => (shown ? { request: shown.request, uploads: shown.uploads, comments: shown.comments } : null),
+    () => (shown ? { request: shown.request, uploads: shown.uploads, comments: shown.comments, customPay: shown.customPay } : null),
     [shown]
   );
 

@@ -7,6 +7,7 @@ import { CREATOR_UPLOAD_SELECT, serializeCreatorComment, serializeCreatorUpload 
 import type { CreatorRequestData } from "@/components/portal/creator-request-view";
 import { RequestPreviewClient, type SavedRequestPreview } from "./request-preview-client";
 import { nameTheySee } from "@/lib/creator-name";
+import { customPayFor } from "@/lib/customs-server";
 
 // Generic like every request page: request titles can be explicit
 export const metadata: Metadata = {
@@ -65,6 +66,8 @@ export default async function RequestPreviewPage({
     comments: comments.map((c) => serializeCreatorComment(c, seen)),
     creatorName: creator.name,
     nameTheySee: seen,
+    // What they earn for a custom, for people who can see contracts
+    customPay: access.has("creatorInfo.contract") ? await customPayFor(id).catch(() => null) : null,
   };
   return <RequestPreviewClient saved={saved} waitForDraft={false} />;
 }

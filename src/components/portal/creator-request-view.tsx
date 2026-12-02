@@ -210,7 +210,7 @@ export function CreatorRequestView({
 }: {
   requestId: string;
   /** Staff previews: this request (and what's on it so far), with nothing sent to the server */
-  preview?: { request: CreatorRequestData; uploads?: UploadFile[]; comments?: Comment[] };
+  preview?: { request: CreatorRequestData; uploads?: UploadFile[]; comments?: Comment[]; customPay?: CustomPay | null };
 }) {
   const isPreview = !!preview;
   const router = useRouter();
@@ -387,13 +387,15 @@ export function CreatorRequestView({
   const previewRequest = preview?.request;
   const previewUploads = preview?.uploads;
   const previewComments = preview?.comments;
+  const previewCustomPay = preview?.customPay;
   useEffect(() => {
     if (!previewRequest) return;
     setRequest(previewRequest);
     setUploads(previewUploads ?? []);
     setComments(previewComments ?? []);
+    setCustomPay(previewCustomPay ?? null);
     setLoading(false);
-  }, [previewRequest, previewUploads, previewComments]);
+  }, [previewRequest, previewUploads, previewComments, previewCustomPay]);
 
   useEffect(() => {
     if (isPreview) return;

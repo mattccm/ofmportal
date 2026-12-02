@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { fmtPercent, money } from "@/lib/accountability";
+import type { CustomPay } from "@/lib/customs-server";
 import {
   ChevronLeft,
   Film,
@@ -132,6 +134,7 @@ export function PhonePreview({
   agencyName,
   examples,
   lastAddedId,
+  customPay,
 }: {
   creator: ComposeCreator | null;
   title: string;
@@ -141,6 +144,8 @@ export function PhonePreview({
   agencyName: string;
   examples: number;
   lastAddedId?: string | null;
+  /** A custom: what they'd earn by when (their custom-request clause) */
+  customPay?: CustomPay | null;
 }) {
   const scrRef = React.useRef<HTMLDivElement>(null);
   const shown = fields.filter((f) => f.label.trim() || f.helpText?.trim());
@@ -215,6 +220,22 @@ export function PhonePreview({
                   <i className="tw-cell !h-1.5" data-state="waiting">
                     <span className="tw-cell-fill" />
                   </i>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        {customPay && (
+          <div className="mt-3 rounded-xl bg-tile px-3 py-2.5 text-[13px]">
+            <b className="block font-semibold">Your pay for this custom</b>
+            <ol className="mt-1 space-y-0.5">
+              {customPay.steps.map((st, i) => (
+                <li key={i} className={cn("flex justify-between gap-2", i === 0 ? "font-semibold text-ink" : "text-ink-2")}>
+                  <span>{st.until ? `Submit by ${formatDay(st.until, creator?.timezone ?? undefined)}` : "After that"}</span>
+                  <span className="tabular-nums">
+                    {st.amountCents != null ? money(st.amountCents / 100, customPay.currency) : `${fmtPercent(st.percent)} of the sale`}
+                  </span>
                 </li>
               ))}
             </ol>

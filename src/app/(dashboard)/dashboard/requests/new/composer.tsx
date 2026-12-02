@@ -33,6 +33,7 @@ import { ReelLinksDialog } from "./reel-links-dialog";
 import type { ComposeCreator, ComposeData, ComposeTemplate } from "./data";
 import { nameTheySee } from "@/lib/creator-name";
 import { customSteps, isCustomRequest, money } from "@/lib/accountability";
+import type { CustomPay } from "@/lib/customs-server";
 import { useAccess } from "@/lib/access/client";
 import { planChannels, type MessagingPlan } from "@/lib/messaging";
 import { PlanEditor, planSummary } from "@/components/messaging/plan-editor";
@@ -525,9 +526,24 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
       fields: fields.map((f) => ({ ...f, label: f.label.trim() || "Untitled field" })) as CreatorRequestData["fields"],
       fieldSubmissions: {},
     };
+    // A custom: what this creator would earn, from their clause and the sale price typed here
+    const terms = previewCreator && customFor.some((c) => c.id === previewCreator.id) ? previewCreator.customs : null;
+    const customPay: CustomPay | null = terms
+      ? {
+          salePriceCents: saleCents,
+          currency: terms.currency,
+          sentAt: request.createdAt,
+          deliveredAt: null,
+          steps: customSteps(terms, request.createdAt, saleCents),
+          current: 0,
+          earnedCents: null,
+          paid: false,
+        }
+      : null;
     // creatorName labels the preview for staff; nameTheySee is what the creator's own screen shows
-    return { request, creatorName: previewCreator?.name, nameTheySee: previewCreator ? nameTheySee(previewCreator) : undefined };
-  }, [title, description, dueDate, reqExamples, fields, previewCreator]);
+    return { request, creatorName: previewCreator?.name, nameTheySee: previewCreator ? nameTheySee(previewCreator) : undefined, customPay };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- customFor follows previewCreator, template and title, all listed
+  }, [title, description, dueDate, reqExamples, fields, previewCreator, saleCents, template?.id]);
 
   const segBtn = (on: boolean) =>
     cn(
@@ -1183,6 +1199,7 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
                 agencyName={agencyName}
                 examples={examples}
                 lastAddedId={lastAdded}
+                customPay={previewPayload.customPay}
               />
               <p className="text-[13px] text-ink-2">
                 {previewCreator
