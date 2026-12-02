@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { readContract, type Customs } from "@/lib/accountability";
 import { creatorWhere, requestWhere, type Access } from "@/lib/access/server";
 import { loadEmailBranding } from "@/lib/email";
 import type { TemplateField, RichContent } from "@/lib/template-types";
@@ -21,6 +22,8 @@ export interface ComposeCreator {
   preferredContact: "EMAIL" | "SMS" | "BOTH" | null;
   timezone: string | null;
   inviteStatus: string | null;
+  /** Their custom-request clause (only for people who can set contracts) */
+  customs: Customs | null;
 }
 
 export interface ComposeGroup {
@@ -101,6 +104,7 @@ export async function getComposeData(
         preferredContact: true,
         timezone: true,
         inviteStatus: true,
+        contract: access.has("creators.contract"),
       },
       orderBy: { name: "asc" },
     }),
@@ -159,6 +163,7 @@ export async function getComposeData(
       preferredContact: show.preferences ? c.preferredContact : null,
       timezone: show.location ? c.timezone : null,
       inviteStatus: show.invite ? c.inviteStatus : null,
+      customs: access.has("creators.contract") ? readContract(c.contract)?.customs ?? null : null,
     })),
     // Groups list only the creators this person may see
     groups: groups.map((g) => ({

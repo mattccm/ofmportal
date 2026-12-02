@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { customPayFor } from "@/lib/customs-server";
 import { parseJsonBody } from "@/lib/api";
 import { db } from "@/lib/db";
 import {
@@ -143,8 +144,12 @@ export async function GET(
     // Transform comments for the frontend
     const transformedComments = comments.map((comment) => serializeCreatorComment(comment, creator.displayName));
 
+    // A custom under their contract's custom-request clause: what they earn by when
+    const customPay = await customPayFor(id).catch(() => null);
+
     return NextResponse.json({
       request,
+      customPay,
       uploads: serializedUploads,
       comments: transformedComments,
       pagination: {

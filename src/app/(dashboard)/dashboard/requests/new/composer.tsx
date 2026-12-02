@@ -32,6 +32,7 @@ import { NotificationLines, PhonePreview } from "./phone-preview";
 import { ReelLinksDialog } from "./reel-links-dialog";
 import type { ComposeCreator, ComposeData, ComposeTemplate } from "./data";
 import { nameTheySee } from "@/lib/creator-name";
+import { customSteps, isCustomRequest, money } from "@/lib/accountability";
 import { useAccess } from "@/lib/access/client";
 import { planChannels, type MessagingPlan } from "@/lib/messaging";
 import { PlanEditor, planSummary } from "@/components/messaging/plan-editor";
@@ -188,6 +189,25 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
   }, [mode, group, creatorIds, byId]);
   const previewCreator =
     recipients.find((c) => c.id === previewFor) ?? recipients[0] ?? null;
+
+  // ---------- custom sale price ----------
+  // Recipients whose custom-request clause covers this request: they see what they'll earn
+  const customFor = can("creators.contract")
+    ? recipients.filter(
+        (c) => c.customs && isCustomRequest(c.customs, { templateId: template?.id ?? null, templateName: template?.name, title })
+      )
+    : [];
+  const [salePrice, setSalePrice] = React.useState("");
+  const saleCurrency = customFor[0]?.customs?.currency ?? "USD";
+  const saleCents = Number(salePrice) > 0 ? Math.round(Number(salePrice) * 100) : null;
+  /** "$75.00 within 3 days, $62.50 within 7 days, $50.00 after that" */
+  const payLine = (c: ComposeCreator, cents: number) => {
+    if (!c.customs) return "";
+    const days = c.customs.tiers.map((t) => t.withinDays).sort((a, b) => a - b);
+    return customSteps(c.customs, new Date(), cents)
+      .map((s, i) => `${money((s.amountCents ?? 0) / 100, c.customs!.currency)} ${s.until ? `within ${days[i]} days` : "after that"}`)
+      .join(", ");
+  };
 
   // ---------- autosave & recovery ----------
   const draft: Draft = React.useMemo(
@@ -417,6 +437,10 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
       sendNotification: asDraft ? false : sendNotification,
       // Only when changed here; otherwise the server copies the template's plan
       ...(planOverride !== undefined ? { messaging: planOverride } : {}),
+      // A custom's sale price: the server keeps it only when their clause covers this request
+      ...(saleCents && customFor.some((c) => c.id === creatorId)
+        ? { salePrice: saleCents / 100, saleCurrency: customFor.find((c) => c.id === creatorId)?.customs?.currency ?? saleCurrency }
+        : {}),
     });
     try {
       const results = await Promise.all(
@@ -906,6 +930,32 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
                   </div>
                   <p className="mt-2 text-[13px] text-ink-2">Sets which reminder rule applies.</p>
                 </fieldset>
+                {customFor.length > 0 && (
+                  <fieldset className="min-w-0">
+                    <legend className="mb-2 text-sm font-medium">Custom sale price</legend>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id="sale-price"
+                        inputMode="decimal"
+                        className="w-32"
+                        placeholder="250"
+                        aria-label={`What this custom sold for, ${saleCurrency}`}
+                        aria-describedby="sale-price-hint"
+                        value={salePrice}
+                        onChange={(e) => setSalePrice(e.target.value.replace(/[^\d.]/g, ""))}
+                        disabled={!!sending}
+                      />
+                      <span className="text-sm text-ink-2">{saleCurrency}</span>
+                    </div>
+                    <p id="sale-price-hint" className="mt-2 text-[13px] text-ink-2">
+                      {customFor.length === 1
+                        ? saleCents
+                          ? `${customFor[0].name} sees what they'll earn on the request: ${payLine(customFor[0], saleCents)}.`
+                          : `${customFor[0].name}'s contract pays a share of the sale, more the faster they deliver. Add the price and they see what they'll earn.`
+                        : `${customFor.length} of these creators have a custom clause; each sees their own pay on the request.`}
+                    </p>
+                  </fieldset>
+                )}
               </div>
 
               {/* reminders */}

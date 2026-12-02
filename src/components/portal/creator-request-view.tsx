@@ -1,5 +1,7 @@
 "use client";
 
+import { CustomPayCard } from "@/components/portal/custom-pay-card";
+import type { CustomPay } from "@/lib/customs-server";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -215,6 +217,8 @@ export function CreatorRequestView({
   const tz = useViewerTimeZone();
   const [loading, setLoading] = useState(true);
   const [request, setRequest] = useState<CreatorRequestData | null>(null);
+  // A custom under their custom-request clause: what they earn by when
+  const [customPay, setCustomPay] = useState<CustomPay | null>(null);
   // Approved, cancelled or archived: the request has left the portal
   const [finished, setFinished] = useState(false);
   const [uploads, setUploads] = useState<UploadFile[]>([]);
@@ -304,6 +308,7 @@ export function CreatorRequestView({
 
       const data = await response.json();
       setRequest(data.request);
+      setCustomPay(data.customPay ?? null);
       setUploads(data.uploads || []);
       setComments(data.comments || []);
     } catch (error) {
@@ -911,6 +916,8 @@ export function CreatorRequestView({
             fields={toStrip(fieldRows)}
             summary={creatorSummary(fieldRows)}
           />
+
+          {customPay && <CustomPayCard pay={customPay} />}
 
           {hasFileFields && canUpload && (
             <div className="mt-4 flex items-start gap-2.5 text-[14px] leading-normal text-ink-2">

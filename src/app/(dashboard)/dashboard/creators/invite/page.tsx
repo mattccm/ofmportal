@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Loader2, Mail, Link2 } from "lucide-react";
+import { Loader2, Mail, Link2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,23 @@ import {
 } from "@/components/bundles/onboarding-bundle-selector";
 import { useAccess } from "@/lib/access/client";
 import { NoAccess } from "@/components/access/no-access";
+import { ContractDialog, type ContractBody } from "@/components/creators/contract-panel";
+import { PAY_TYPE_LABEL, readContract, fmtPercent, money, rateOn } from "@/lib/accountability";
+import { todayIn } from "@/lib/due";
+import { cn } from "@/lib/utils";
+
+/** One line about a contract that isn't saved yet: "Salary · $800.00 a month · overdue ticker" */
+function draftSummary(draft: ContractBody): string {
+  const c = readContract(draft);
+  if (!c) return "No contract";
+  const parts: string[] = [PAY_TYPE_LABEL[c.type]];
+  const first = c.rates[0] ? rateOn(c.rates, c.rates[0].from) : null;
+  if (first) parts.push(`${money(first.amount, first.currency)} a ${first.per}${first.raise ? ", rising" : ""}`);
+  if (c.commission) parts.push(`${fmtPercent(c.commission.percent)} to the agency`);
+  if (c.accountability?.enabled) parts.push("overdue ticker");
+  if (c.customs) parts.push("custom-request clause");
+  return parts.join(" · ");
+}
 
 const EMPTY = {
   name: "",
@@ -57,6 +74,8 @@ export default function InviteCreatorPage() {
         portalName: can("creatorInfo.portalName"),
       }}
       canBundle={can("bundles.run")}
+      canAssign={can("creators.assign")}
+      canContract={can("creators.contract")}
       creatorScope={creatorScope}
     />
   );
@@ -72,10 +91,16 @@ interface GroupOption {
 function InviteCreatorForm({
   see,
   canBundle,
+  canAssign,
+  canContract,
   creatorScope,
 }: {
   see: { phone: boolean; preferences: boolean; notes: boolean; portalName: boolean };
   canBundle: boolean;
+  /** creators.assign: pick who looks after them */
+  canAssign: boolean;
+  /** creators.contract: set their contract */
+  canContract: boolean;
   /** "groups": the new creator must go in one of the role's groups to stay visible */
   creatorScope: "all" | "groups" | "creators" | "assigned";
 }) {
@@ -99,6 +124,30 @@ function InviteCreatorForm({
   const [selectedBundleId, setSelectedBundleId] = useState<string | null>(null);
   const [sendEmail, setSendEmail] = useState(true);
   const [formData, setFormData] = useState(EMPTY);
+  // Who looks after them, and their contract: saved with the creator
+  const [teammates, setTeammates] = useState<{ id: string; name: string }[] | null>(canAssign ? null : []);
+  const [teammateIds, setTeammateIds] = useState<string[]>([]);
+  const [contractDraft, setContractDraft] = useState<ContractBody>(null);
+  const [contractOpen, setContractOpen] = useState(false);
+  const [templates, setTemplates] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    if (!canAssign) return;
+    fetch("/api/team/members")
+      .then((r) => (r.ok ? r.json() : { members: [] }))
+      .then((d: { members?: { id: string; name: string | null }[] }) =>
+        setTeammates((d.members ?? []).map((m) => ({ id: m.id, name: m.name || "Teammate" })))
+      )
+      .catch(() => setTeammates([]));
+  }, [canAssign]);
+  useEffect(() => {
+    if (!canContract) return;
+    fetch("/api/templates")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((all: { id: string; name: string }[]) =>
+        setTemplates(Array.isArray(all) ? all.map((t) => ({ id: t.id, name: t.name })) : [])
+      )
+      .catch(() => setTemplates([]));
+  }, [canContract]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -112,7 +161,12 @@ function InviteCreatorForm({
       const response = await fetch("/api/creators", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, sendInvite: sendEmail, ...(groupId ? { groupId } : {}) }),
+        body: JSON.stringify({
+          ...formData,
+          sendInvite: sendEmail,
+          ...(groupId ? { groupId } : {}),
+          ...(teammateIds.length ? { teammateIds } : {}),
+        }),
       });
 
       const data = await response.json();
@@ -120,6 +174,19 @@ function InviteCreatorForm({
       if (!response.ok) {
         toast.error(data.error || "The creator could not be invited");
         return;
+      }
+
+      // Their contract goes on once they exist
+      if (contractDraft && data.creator?.id) {
+        const saved = await fetch(`/api/creators/${data.creator.id}/contract`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contract: contractDraft }),
+        }).catch(() => null);
+        if (!saved?.ok) {
+          const d = await saved?.json().catch(() => null);
+          toast.error(`${formData.name.trim()} was added, but the contract wasn't saved${d?.error ? `: ${d.error}` : ""}. Add it on their profile.`);
+        }
       }
 
       setInvited({
@@ -375,6 +442,84 @@ function InviteCreatorForm({
             </div>
           )}
         </Panel>
+
+        {(canAssign || canContract) && (
+          <Panel className="space-y-5">
+            {canAssign && (
+              <fieldset className="space-y-2">
+                <legend className="text-[17px] font-semibold leading-snug text-ink">Looked after by (optional)</legend>
+                <p className="text-[13px] text-ink-2">Teammates who look after this creator. They hear about their work.</p>
+                {teammates === null ? (
+                  <p className="text-sm text-ink-2">Loading the team…</p>
+                ) : teammates.length === 0 ? (
+                  <p className="text-sm text-ink-2">No teammates to choose from.</p>
+                ) : (
+                  <ul className="grid gap-1 sm:grid-cols-2">
+                    {teammates.map((t) => (
+                      <li key={t.id}>
+                        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[8px] px-2 hover:bg-tile-hi">
+                          <Checkbox
+                            aria-labelledby={`tm-${t.id}`}
+                            checked={teammateIds.includes(t.id)}
+                            disabled={loading}
+                            onCheckedChange={(v) =>
+                              setTeammateIds((ids) => (v === true ? [...ids, t.id] : ids.filter((x) => x !== t.id)))
+                            }
+                          />
+                          <span id={`tm-${t.id}`} className="text-[15px] text-ink">
+                            {t.name}
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </fieldset>
+            )}
+
+            {canContract && (
+              <div className={cn("space-y-2", canAssign && "border-t border-line pt-5")}>
+                <h2 className="text-[17px] font-semibold leading-snug text-ink">Contract (optional)</h2>
+                {contractDraft ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="min-w-0 flex-1 text-[15px] text-ink">{draftSummary(contractDraft)}</p>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setContractOpen(true)} disabled={loading}>
+                      Change
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setContractDraft(null)} disabled={loading}>
+                      Remove
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p className="min-w-0 flex-1 text-[13px] text-ink-2">
+                      Their pay, raises and paydays, a commission split, overdue rules or a custom-request clause. You can
+                      add it later on their profile too.
+                    </p>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setContractOpen(true)} disabled={loading}>
+                      <Plus aria-hidden="true" />
+                      Add a contract
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </Panel>
+        )}
+
+        {contractOpen && (
+          <ContractDialog
+            first={formData.name.trim().split(/\s+/)[0] || "them"}
+            initial={contractDraft ? readContract(contractDraft) : null}
+            today={todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone)}
+            templates={templates}
+            onClose={() => setContractOpen(false)}
+            onDraft={(c) => {
+              setContractDraft(c);
+              setContractOpen(false);
+            }}
+          />
+        )}
 
         <Panel className="space-y-4">
           <h2 className="text-[17px] font-semibold leading-snug text-ink">How they get the invite</h2>

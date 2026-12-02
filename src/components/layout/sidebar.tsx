@@ -7,7 +7,7 @@ import { signOut } from "next-auth/react";
 import { clearRememberToken, setSignedOutFlag } from "@/lib/remember-token";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { useUser } from "@/hooks/use-session";
+import { useStaffMe } from "@/components/layout/staff-me";
 import { Avatar } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -175,7 +175,8 @@ function RailButton({
  */
 function SidebarComponent() {
   const pathname = usePathname();
-  const user = useUser();
+  // The live session, falling back to the server's read while it loads
+  const user = useStaffMe();
   const { openSearch } = useSearch();
   const { count: creatorMessagesCount } = useCreatorMessagesCount();
   const inboxUnread = useInboxUnread();
@@ -266,30 +267,30 @@ function SidebarComponent() {
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label={`Account: ${user?.name || "User"}`}
+                aria-label={`Account: ${user.name || "your account"}`}
                 className={cn(
                   "flex h-11 shrink-0 items-center gap-3 rounded-md transition-colors hover:bg-tile focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   expanded ? "w-full px-2 text-left" : "w-11 justify-center"
                 )}
               >
                 <Avatar
-                  key={user?.image || "no-avatar"}
+                  key={user.image || "no-avatar"}
                   className="h-8 w-8"
-                  user={user ? { name: user.name, email: user.email, image: user.image } : undefined}
+                  user={{ name: user.name, email: user.email, image: user.image }}
                   size="sm"
                 />
                 {expanded && (
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{user?.name || "User"}</span>
-                    <span className="block truncate text-[13px] text-ink-2">{user?.agencyName || "Agency"}</span>
+                    <span className="block truncate text-sm font-semibold">{user.name || "Your account"}</span>
+                    <span className="block truncate text-[13px] text-ink-2">{user.agencyName || "Agency"}</span>
                   </span>
                 )}
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="right" align="end" className="w-60" sideOffset={10}>
               <div className="px-2 py-1.5">
-                <p className="text-sm font-semibold">{user?.name}</p>
-                <p className="truncate text-[13px] text-ink-2">{user?.email}</p>
+                <p className="text-sm font-semibold">{user.name}</p>
+                <p className="truncate text-[13px] text-ink-2">{user.email}</p>
               </div>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>

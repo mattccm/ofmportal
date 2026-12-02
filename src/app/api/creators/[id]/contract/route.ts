@@ -106,6 +106,19 @@ const contractSchema = z.object({
     })
     .nullable()
     .optional(),
+  customs: z
+    .object({
+      templateId: z.string().max(100).nullable(),
+      tiers: z
+        .array(z.object({ withinDays: z.number().gt(0).max(365), percent: z.number().min(0).max(100) }))
+        .min(1, "Add at least one delivery time")
+        .max(6),
+      laterPercent: z.number().min(0).max(100),
+      currency: z.enum(CURRENCIES),
+    })
+    .nullable()
+    .optional(),
+  visibleToCreator: z.boolean().optional(),
 });
 
 const bodySchema = z.object({ contract: contractSchema.nullable() });
@@ -126,10 +139,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         { status: 400 }
       );
     }
-    const payslipTemplateId = parsed.data.contract?.commission?.payslipTemplateId;
-    if (payslipTemplateId) {
-      const ok = await db.requestTemplate.count({ where: { id: payslipTemplateId, agencyId: access.agencyId } });
-      if (!ok) return NextResponse.json({ error: "Pick one of your templates for the payslip task" }, { status: 400 });
+    for (const templateId of [parsed.data.contract?.commission?.payslipTemplateId, parsed.data.contract?.customs?.templateId]) {
+      if (!templateId) continue;
+      const ok = await db.requestTemplate.count({ where: { id: templateId, agencyId: access.agencyId } });
+      if (!ok) return NextResponse.json({ error: "Pick one of your templates" }, { status: 400 });
     }
     // Stored through readContract, so rates come out sorted and tidy
     const next: CreatorContract | null = parsed.data.contract

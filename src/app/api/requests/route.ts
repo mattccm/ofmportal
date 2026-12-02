@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { requireAccess, requestWhere, creatorWhere, redactCreatorsIn } from "@/lib/access/server";
+import { isCustomRequest, readContract } from "@/lib/accountability";
 import { db } from "@/lib/db";
 import { z } from "zod";
 import { sendContentRequestEmail } from "@/lib/email";
@@ -78,6 +79,9 @@ const createRequestSchema = z.object({
   })).optional(),
   sendNotification: z.boolean().default(true),
   saveAsDraft: z.boolean().default(false),
+  // A custom request's sale price (the creator's custom-request clause; creators.contract)
+  salePrice: z.number().positive().max(10_000_000).optional(),
+  saleCurrency: z.string().regex(/^[A-Z]{3}$/).optional(),
 });
 
 // Optimized select for list view (reduced payload)
@@ -267,6 +271,32 @@ export async function POST(req: NextRequest) {
         creator: true,
       },
     });
+
+    // A custom's sale price, when their contract has a clause covering this request
+    if (validatedData.salePrice && access.has("creators.contract")) {
+      const customs = readContract(creator.contract)?.customs;
+      const templateName = validatedData.templateId
+        ? (await db.requestTemplate.findFirst({ where: { id: validatedData.templateId, agencyId: session.user.agencyId }, select: { name: true } }))?.name
+        : null;
+      if (customs && isCustomRequest(customs, { templateId: validatedData.templateId, templateName, title: validatedData.title })) {
+        await db.customSale
+          .create({
+            data: {
+              agencyId: session.user.agencyId,
+              creatorId: creator.id,
+              requestId: contentRequest.id,
+              requestTitle: contentRequest.title,
+              salePriceCents: Math.round(validatedData.salePrice * 100),
+              currency: validatedData.saleCurrency || customs.currency,
+              // A draft's clock starts when it's sent
+              sentAt: validatedData.saveAsDraft ? null : contentRequest.createdAt,
+              createdById: session.user.id,
+              createdByName: session.user.name ?? null,
+            },
+          })
+          .catch((e) => console.error("Saving a custom's sale price failed:", e));
+      }
+    }
 
     // Fire webhook for new request (not drafts)
     // after() keeps the serverless function alive until delivery finishes

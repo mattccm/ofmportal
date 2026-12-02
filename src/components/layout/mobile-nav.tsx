@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { BRAND } from "@/lib/brand";
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { useUser } from "@/hooks/use-session";
+import { useStaffMe } from "@/components/layout/staff-me";
 import { useCreatorMessagesCount } from "@/hooks/use-creator-messages";
 import { useInboxUnread } from "@/components/inbox/inbox-pulse";
 import { ChevronLeft, ChevronRight, LogOut, RefreshCw, Settings } from "lucide-react";
@@ -162,7 +162,7 @@ interface MobileNavProps {
 export function MobileNav({ open, onOpenChange }: MobileNavProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const user = useUser();
+  const user = useStaffMe();
   const [pullProgress, setPullProgress] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [swipeHint, setSwipeHint] = useState<"left" | "right" | null>(null);
@@ -381,8 +381,8 @@ export function MobileNav({ open, onOpenChange }: MobileNavProps) {
 
           <div className="mt-auto flex items-center gap-3 border-t border-line px-2.5 pt-4">
             <p className="min-w-0 flex-1 text-sm text-ink-2">
-              <span className="block truncate font-semibold text-foreground">{user?.name || "User"}</span>
-              <span className="block truncate">{user?.email || ""}</span>
+              <span className="block truncate font-semibold text-foreground">{user.name || "Your account"}</span>
+              <span className="block truncate">{user.email || ""}</span>
             </p>
             <Link
               href="/dashboard/settings/profile"

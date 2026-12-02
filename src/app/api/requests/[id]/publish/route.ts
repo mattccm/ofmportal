@@ -52,6 +52,9 @@ export async function POST(
       );
     }
 
+    // A custom's delivery clock starts now that it's sent
+    await db.customSale.updateMany({ where: { requestId: id }, data: { sentAt: new Date() } }).catch(() => {});
+
     const creator = existing.creator;
     const portalLink = `${getAppUrl()}/creator/requests/${id}`;
     const dueDate = dueLong(existing, "No specific due date");

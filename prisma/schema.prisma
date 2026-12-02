@@ -319,6 +319,7 @@ model Agency {
   requests       ContentRequest[]
   overdueStrikes OverdueStrike[]
   payouts        CreatorPayout[]
+  customSales    CustomSale[]
   templates      RequestTemplate[]
   reminders      ReminderConfig[]
   staffInvites   StaffInvite[]
@@ -424,6 +425,7 @@ model Creator {
   requests          ContentRequest[]
   overdueStrikes    OverdueStrike[]
   payouts           CreatorPayout[]
+  customSales       CustomSale[]
   uploads           Upload[]
   groupMemberships  CreatorGroupMember[]
   pushSubscriptions PushSubscription[]
@@ -625,6 +627,7 @@ model ContentRequest {
   conversations  Conversation[]
   watchers       RequestWatcher[]
   overdueStrikes OverdueStrike[]
+  customSale     CustomSale?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -678,6 +681,39 @@ model CreatorPayout {
 
   @@index([creatorId, receivedOn])
   @@index([agencyId, status])
+}
+
+// ============================================
+// CUSTOM SALES (the custom-request clause)
+// ============================================
+
+// What a custom request sold for. The creator's share follows from how fast
+// they delivered it (Creator.contract.customs); once paid, the share and
+// amount are kept as they were.
+model CustomSale {
+  id             String          @id @default(cuid())
+  agencyId       String
+  agency         Agency          @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  creatorId      String
+  creator        Creator         @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  requestId      String?         @unique
+  request        ContentRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  requestTitle   String
+  salePriceCents Int
+  currency       String
+  // When it was sent to the creator (a draft sent later starts its clock then); null = the request's createdAt
+  sentAt         DateTime?
+  paidPercent    Float?
+  paidCents      Int?
+  paidAt         DateTime?
+  note           String?
+  createdById    String?
+  createdByName  String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([creatorId])
+  @@index([agencyId])
 }
 
 // ============================================

@@ -1,5 +1,6 @@
 "use client";
 
+import { ContractLink } from "@/components/portal/contract-link";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -389,6 +390,8 @@ export default function CreatorSettingsPage() {
           </Button>
         </div>
       </section>
+
+      <ContractLink sectionClassName="mt-8" headingClassName={sectionH} />
 
       <section aria-labelledby="tz-h" className="mt-8">
         <h2 id="tz-h" className={sectionH}>

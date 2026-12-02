@@ -46,6 +46,7 @@ import { FieldExamplesDisplay } from "@/components/portal/field-examples-display
 import { useCelebrationContext } from "@/components/celebrations";
 import { Countdown, FieldCell, FIELD_STATE_LABEL, fieldSummary, formatDay, formatDue, formatDueOn, formatStamp, useViewerTimeZone, type FieldSummary } from "@/components/title-wall";
 import { dayKeyOf, dueEndsLine } from "@/lib/due";
+import { RequestCustomPay } from "@/components/requests/request-custom-pay";
 
 /** The due day as "YYYY-MM-DD" for forms (the clone dialog) */
 const formatDueKey = (dueOn: Date | string | null) => dayKeyOf(dueOn);
@@ -1187,6 +1188,15 @@ export function RequestDetailClient({
               </div>
             </dl>
           </section>
+
+          {can("creatorInfo.contract") && (
+            <RequestCustomPay
+              requestId={request.id}
+              creatorId={request.creator.id}
+              first={firstName}
+              canEdit={can("creators.contract")}
+            />
+          )}
 
           {(contactLine || can("messages.creators") || can("creators.view") || can("requests.create")) && (
           <section aria-labelledby="message-h">

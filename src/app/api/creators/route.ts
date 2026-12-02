@@ -11,7 +11,7 @@ import {
 } from "@/lib/pagination";
 import { invalidateCache } from "@/lib/cache";
 import { creatorInviteLink, inviteExpiry, newInviteToken } from "@/lib/invites";
-import { canSeeCreator, creatorWhere, redactCreator, requireAccess } from "@/lib/access/server";
+import { canSeeCreator, creatorWhere, redactCreator, requireAccess, staffWhere } from "@/lib/access/server";
 import type { Prisma } from "@prisma/client";
 import { CREATOR_PICKER_KEYS } from "./creator-access";
 import { assignCreator } from "@/lib/assignments";
@@ -30,6 +30,8 @@ const createCreatorSchema = z.object({
   // Put the new creator in this group. Required when the role sees only
   // creators in chosen groups, so the person can still see who they added.
   groupId: z.string().optional(),
+  // Teammates who look after them (creators.assign; others are ignored)
+  teammateIds: z.array(z.string().max(100)).max(100).optional(),
 });
 
 // Optimized select for list view (reduced payload)
@@ -204,6 +206,14 @@ export async function POST(req: NextRequest) {
     // A role that sees its assigned creators gets this one assigned, so it shows
     // for whoever added it; one that sees chosen creators waits for an admin
     if (access.creatorScopeSource === "assigned") await assignCreator(session.user.id, creator.id);
+    // Teammates picked on the form: only people this role can see, and only with creators.assign
+    if (validatedData.teammateIds?.length && access.has("creators.assign")) {
+      const allowed = await db.user.findMany({
+        where: { AND: [staffWhere(access), { id: { in: validatedData.teammateIds } }] },
+        select: { id: true },
+      });
+      for (const u of allowed) await assignCreator(u.id, creator.id);
+    }
     const visibleToYou = access.creatorScopeSource === "assigned" || scope.type !== "creators";
 
     const inviteLink = creatorInviteLink(inviteToken);

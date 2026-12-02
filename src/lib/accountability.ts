@@ -45,6 +45,90 @@ export interface Commission {
   dueDays: number;
 }
 
+/**
+ * A custom-request clause: the creator earns a share of a custom's sale
+ * price, more the faster they deliver it. Delivered within tiers[0].withinDays
+ * of being sent earns tiers[0].percent, and so on; later than every tier
+ * earns laterPercent. ("$75 in the first 3 days, $62.50 after 3 days, $50
+ * after a week" on a $250 sale = 30% within 3, 25% within 7, then 20%.)
+ */
+export interface Customs {
+  /** The template of their custom requests; null = any request with "custom" in its name */
+  templateId: string | null;
+  tiers: { withinDays: number; percent: number }[];
+  laterPercent: number;
+  /** The currency sale prices are usually in */
+  currency: string;
+}
+
+export const DEFAULT_CUSTOMS: Omit<Customs, "currency" | "templateId"> = {
+  tiers: [
+    { withinDays: 3, percent: 30 },
+    { withinDays: 7, percent: 25 },
+  ],
+  laterPercent: 20,
+};
+
+const DAY_MS = 86_400_000;
+
+/** The share a custom earns, from when it was sent and delivered (now, while it isn't) */
+export function customTier(
+  terms: Pick<Customs, "tiers" | "laterPercent">,
+  sentAt: Date | string,
+  deliveredAt: Date | string | null,
+  now: Date = new Date()
+): { percent: number; days: number; tier: number; delivered: boolean; nextDeadline: string | null } {
+  const sent = new Date(sentAt).getTime();
+  const end = deliveredAt ? new Date(deliveredAt).getTime() : now.getTime();
+  const days = Math.max(0, (end - sent) / DAY_MS);
+  const tiers = [...terms.tiers].sort((a, b) => a.withinDays - b.withinDays);
+  const i = tiers.findIndex((t) => days <= t.withinDays);
+  const percent = i === -1 ? terms.laterPercent : tiers[i].percent;
+  // While it's open: until when it still earns this share
+  const nextDeadline = !deliveredAt && i !== -1 ? new Date(sent + tiers[i].withinDays * DAY_MS).toISOString() : null;
+  return { percent, days, tier: i === -1 ? tiers.length : i, delivered: !!deliveredAt, nextDeadline };
+}
+
+/** Whether a request counts as one of the creator's customs under their clause */
+export function isCustomRequest(
+  terms: Pick<Customs, "templateId">,
+  r: { templateId: string | null | undefined; templateName?: string | null; title: string }
+): boolean {
+  if (terms.templateId) return r.templateId === terms.templateId;
+  return /custom/i.test(r.templateName ?? "") || /custom/i.test(r.title);
+}
+
+export interface CustomPayStep {
+  percent: number;
+  /** Their pay at this step, when the sale price is known */
+  amountCents: number | null;
+  /** The moment this step ends (null for the last: "after that") */
+  until: string | null;
+}
+
+/** Every step of a custom's pay, from when it was sent: what it pays and until when */
+export function customSteps(
+  terms: Pick<Customs, "tiers" | "laterPercent">,
+  sentAt: Date | string,
+  salePriceCents: number | null
+): CustomPayStep[] {
+  const sent = new Date(sentAt).getTime();
+  const tiers = [...terms.tiers].sort((a, b) => a.withinDays - b.withinDays);
+  const pay = (p: number) => (salePriceCents == null ? null : commissionCents(salePriceCents, p));
+  return [
+    ...tiers.map((t) => ({ percent: t.percent, amountCents: pay(t.percent), until: new Date(sent + t.withinDays * DAY_MS).toISOString() })),
+    { percent: terms.laterPercent, amountCents: pay(terms.laterPercent), until: null },
+  ];
+}
+
+/** "within 3 days 30%, within 7 days 25%, later 20%" */
+export function customsWords(terms: Pick<Customs, "tiers" | "laterPercent">): string {
+  const tiers = [...terms.tiers].sort((a, b) => a.withinDays - b.withinDays);
+  const parts = tiers.map((t) => `${fmtPercent(t.percent)} if delivered within ${t.withinDays} day${t.withinDays === 1 ? "" : "s"}`);
+  parts.push(`${fmtPercent(terms.laterPercent)} after that`);
+  return parts.join(", ");
+}
+
 /** The agency's share of a payout, in cents (rounded to the cent) */
 export function commissionCents(amountCents: number, percent: number): number {
   return Math.round((amountCents * percent) / 100);
@@ -116,6 +200,10 @@ export interface CreatorContract {
   accountability: Accountability | null;
   /** The agency's split, for commission creators */
   commission: Commission | null;
+  /** The custom-request clause, if they have one */
+  customs: Customs | null;
+  /** The creator can read this contract in their portal */
+  visibleToCreator: boolean;
 }
 
 export const CURRENCIES = ["USD", "GBP", "EUR", "AUD", "CAD", "ARS"] as const;
@@ -223,7 +311,33 @@ export function readContract(raw: unknown): CreatorContract | null {
       showCreator: a.showCreator === true,
     };
   }
-  return { version: 1, type, rates, accountability, commission: type === "commission" ? commission : null };
+  const cu = obj(o.customs);
+  const customTiers = cu && Array.isArray(cu.tiers)
+    ? cu.tiers
+        .map(obj)
+        .filter((t): t is Record<string, unknown> => !!t)
+        .map((t) => ({ withinDays: num(t.withinDays, 0, 365, 0), percent: num(t.percent, 0, 100, 0) }))
+        .filter((t) => t.withinDays > 0)
+        .sort((a, b) => a.withinDays - b.withinDays)
+        .slice(0, 6)
+    : [];
+  const customs: Customs | null = cu
+    ? {
+        templateId: typeof cu.templateId === "string" && cu.templateId ? cu.templateId : null,
+        tiers: customTiers,
+        laterPercent: num(cu.laterPercent, 0, 100, 0),
+        currency: typeof cu.currency === "string" && /^[A-Z]{3}$/.test(cu.currency) ? cu.currency : "USD",
+      }
+    : null;
+  return {
+    version: 1,
+    type,
+    rates,
+    accountability,
+    commission: type === "commission" ? commission : null,
+    customs: type === "commission" ? null : customs,
+    visibleToCreator: o.visibleToCreator !== false,
+  };
 }
 
 /** The rules in force, or null when this creator has no overdue ticker */

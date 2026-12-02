@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { addDaysToKey } from "@/lib/due";
 import {
   CURRENCIES,
+  DEFAULT_CUSTOMS,
   PAY_TYPE_LABEL,
   WEEKDAY_NAMES,
   defaultAccountability,
@@ -42,6 +43,7 @@ import {
 } from "@/lib/accountability";
 import type { StrikeRow, Ticker } from "@/lib/accountability-server";
 import { CommissionView } from "@/components/creators/commission-panel";
+import { CustomsView, type CustomsData } from "@/components/creators/customs-panel";
 
 const WEEKDAYS = WEEKDAY_NAMES;
 
@@ -111,17 +113,30 @@ export function CreatorContractPanel({
   const [data, setData] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [customs, setCustoms] = useState<CustomsData | null>(null);
+
+  const loadCustoms = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/creators/${creatorId}/customs`);
+      if (!res.ok) throw new Error();
+      setCustoms(await res.json());
+    } catch {
+      setCustoms({ customs: [], totals: { owed: {}, paid: {}, unpriced: 0 } });
+    }
+  }, [creatorId]);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/creators/${creatorId}/contract`);
       if (!res.ok) throw new Error();
-      setData(await res.json());
+      const d: Loaded = await res.json();
+      setData(d);
       setFailed(false);
+      if (d.contract?.customs) void loadCustoms();
     } catch {
       setFailed(true);
     }
-  }, [creatorId]);
+  }, [creatorId, loadCustoms]);
 
   useEffect(() => {
     void load();
@@ -172,7 +187,9 @@ export function CreatorContractPanel({
         </EmptyLine>
       ) : (
         <div className="space-y-4">
-          {contract.rates.length > 0 && <PayView contract={contract} ticker={ticker} today={data.today} />}
+          {contract.rates.length > 0 && (
+            <PayView contract={contract} ticker={ticker} today={data.today} customsOwed={contract.customs ? customs?.totals.owed ?? null : null} />
+          )}
           {contract.type === "commission" ? (
             contract.commission ? (
               <CommissionView
@@ -194,6 +211,21 @@ export function CreatorContractPanel({
                 : `Overdue tickers are for salaries. ${first} is on ${PAY_TYPE_LABEL[contract.type].toLowerCase()}.`}
             </EmptyLine>
           )}
+          {contract.customs && (
+            <div>
+              <h3 className="mb-2 text-[15px] font-semibold text-ink">Custom requests</h3>
+              <CustomsView
+                creatorId={creatorId}
+                terms={contract.customs}
+                data={customs}
+                canEdit={canEdit}
+                onChange={() => void loadCustoms()}
+              />
+            </div>
+          )}
+          {!contract.visibleToCreator && (
+            <p className="text-[13px] text-ink-2">{first} can&apos;t read this contract in their portal.</p>
+          )}
         </div>
       )}
 
@@ -208,6 +240,7 @@ export function CreatorContractPanel({
           onSaved={(next) => {
             setData((d) => (d ? { ...d, contract: next.contract, ticker: next.ticker } : d));
             setEditing(false);
+            if (next.contract?.customs) void loadCustoms();
           }}
         />
       )}
@@ -217,7 +250,18 @@ export function CreatorContractPanel({
 
 // ---------- pay ----------
 
-function PayView({ contract, ticker, today }: { contract: CreatorContract; ticker: Ticker | null; today: string }) {
+function PayView({
+  contract,
+  ticker,
+  today,
+  customsOwed,
+}: {
+  contract: CreatorContract;
+  ticker: Ticker | null;
+  today: string;
+  /** Customs delivered and not paid yet, per currency (cents): added to the next payday */
+  customsOwed: Record<string, number> | null;
+}) {
   const { rates } = contract;
   const current = rateOn(rates, today);
   const now = payOn(rates, today);
@@ -268,12 +312,28 @@ function PayView({ contract, ticker, today }: { contract: CreatorContract; ticke
               <dd className="mt-0.5 text-[17px] font-semibold tabular-nums text-ink">
                 {formatDueOn(payday.day)} · {money(payday.amount, payday.currency)}
               </dd>
-              {off && off.amount > 0 && (
-                <dd className="text-[13px] text-ink-2">
-                  <span className="font-semibold text-late">−{money(off.amount, off.currency ?? payday.currency)}</span> overdue
-                  so far, so {money(Math.max(0, payday.amount - off.amount), payday.currency)}
-                </dd>
-              )}
+              {(() => {
+                const minus = off?.amount ?? 0;
+                // Customs in the payday's currency add to it; others are listed on their own
+                const plus = (customsOwed?.[payday.currency] ?? 0) / 100;
+                const otherCustoms = Object.entries(customsOwed ?? {}).filter(([c, v]) => c !== payday.currency && v > 0);
+                if (minus <= 0 && plus <= 0 && !otherCustoms.length) return null;
+                return (
+                  <dd className="text-[13px] text-ink-2">
+                    {minus > 0 && (
+                      <>
+                        <span className="font-semibold text-late">−{money(minus, off?.currency ?? payday.currency)}</span> overdue
+                        so far
+                      </>
+                    )}
+                    {minus > 0 && plus > 0 && ", "}
+                    {plus > 0 && <span className="font-semibold text-ink">+{money(plus, payday.currency)}</span>}
+                    {plus > 0 && " for customs"}
+                    {(minus > 0 || plus > 0) && `, so ${money(Math.max(0, payday.amount - minus + plus), payday.currency)}`}
+                    {otherCustoms.map(([c, v]) => ` · +${money(v / 100, c)} customs`).join("")}
+                  </dd>
+                );
+              })()}
             </>
           ) : (
             <dd className="mt-0.5 text-[15px] text-ink-2">No paydays set</dd>
@@ -510,7 +570,10 @@ function StrikeList({
 
 // ---------- editing ----------
 
-function ContractDialog({
+/** What the contract dialog sends (the PUT body's contract) */
+export type ContractBody = Record<string, unknown> | null;
+
+export function ContractDialog({
   creatorId,
   first,
   initial,
@@ -518,17 +581,33 @@ function ContractDialog({
   templates,
   onClose,
   onSaved,
+  onDraft,
 }: {
-  creatorId: string;
+  /** Omitted with onDraft: the creator doesn't exist yet */
+  creatorId?: string;
   first: string;
   initial: CreatorContract | null;
   today: string;
   templates: { id: string; name: string }[];
   onClose: () => void;
-  onSaved: (next: { contract: CreatorContract | null; ticker: Ticker | null }) => void;
+  onSaved?: (next: { contract: CreatorContract | null; ticker: Ticker | null }) => void;
+  /** Hand the contract back instead of saving it (adding a creator saves it after they're made) */
+  onDraft?: (contract: ContractBody) => void;
 }) {
   const ids = useId();
   const [type, setType] = useState<PayType>(initial?.type ?? "salary");
+  // The custom-request clause, as typed
+  const guessedCustom = templates.find((t) => /custom/i.test(t.name))?.id ?? null;
+  const [customsOn, setCustomsOn] = useState(!!initial?.customs);
+  const [customTemplateId, setCustomTemplateId] = useState<string | null>(
+    initial?.customs ? initial.customs.templateId : guessedCustom
+  );
+  const [customTiers, setCustomTiers] = useState(
+    (initial?.customs?.tiers ?? DEFAULT_CUSTOMS.tiers).map((t) => ({ withinDays: String(t.withinDays), percent: String(t.percent) }))
+  );
+  const [laterPercent, setLaterPercent] = useState(String(initial?.customs?.laterPercent ?? DEFAULT_CUSTOMS.laterPercent));
+  const [customsCurrency, setCustomsCurrency] = useState(initial?.customs?.currency ?? "USD");
+  const [visibleToCreator, setVisibleToCreator] = useState(initial ? initial.visibleToCreator : true);
   // Commission: the share as typed, so it can be cleared while editing
   const guessedPayslip = templates.find((t) => /payslip/i.test(t.name))?.id ?? null;
   const [split, setSplit] = useState(initial?.commission ? String(initial.commission.percent) : "");
@@ -584,6 +663,20 @@ function ContractDialog({
         }
         commission = { percent: pct, currency: splitCurrency, payslipTemplateId, dueDays: days };
       }
+      let customs = null;
+      if (type !== "commission" && customsOn) {
+        const tiers = customTiers.map((t) => ({ withinDays: Number(t.withinDays), percent: Number(t.percent) }));
+        const later = Number(laterPercent || "0");
+        if (tiers.some((t) => !(t.withinDays > 0) || !(t.percent >= 0 && t.percent <= 100)) || !(later >= 0 && later <= 100)) {
+          toast.error("Fill in every delivery time in days and its share as a percent");
+          return;
+        }
+        if (new Set(tiers.map((t) => t.withinDays)).size !== tiers.length) {
+          toast.error("Each delivery time needs a different number of days");
+          return;
+        }
+        customs = { templateId: customTemplateId, tiers, laterPercent: later, currency: customsCurrency };
+      }
       body = {
         contract: {
           type,
@@ -591,8 +684,14 @@ function ContractDialog({
           rates: type === "commission" ? [] : rates,
           accountability: type === "salary" ? rules : null,
           commission,
+          customs,
+          visibleToCreator,
         },
       };
+    }
+    if (onDraft) {
+      onDraft(body.contract as ContractBody);
+      return;
     }
     setSaving(true);
     try {
@@ -604,7 +703,7 @@ function ContractDialog({
       const d = await res.json().catch(() => null);
       if (!res.ok) throw new Error(d?.error || "The contract couldn't be saved");
       toast.success(remove ? `${first}'s contract removed` : `${first}'s contract saved`);
-      onSaved({ contract: d.contract ?? null, ticker: d.ticker ?? null });
+      onSaved?.({ contract: d.contract ?? null, ticker: d.ticker ?? null });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "The contract couldn't be saved");
     } finally {
@@ -617,7 +716,7 @@ function ContractDialog({
       <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{initial ? `${first}'s contract` : `Add a contract for ${first}`}</DialogTitle>
-          <DialogDescription>Only teammates who can see contracts see this.</DialogDescription>
+          <DialogDescription>Teammates who can see contracts see this{visibleToCreator ? `, and so does ${first}` : ""}.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6">
@@ -875,10 +974,155 @@ function ContractDialog({
               )}
             </div>
           )}
+
+          {type !== "commission" && (
+            <div className="space-y-4 rounded-[10px] border border-line p-4">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label id={`${ids}-cu-l`} htmlFor={`${ids}-cu`} className="text-[15px] font-semibold">
+                    Custom requests
+                  </Label>
+                  <p id={`${ids}-cu-d`} className="mt-1 text-[13px] text-ink-2">
+                    They earn a share of what each custom sells for, more the faster they deliver it.
+                  </p>
+                </div>
+                <Switch
+                  id={`${ids}-cu`}
+                  aria-labelledby={`${ids}-cu-l`}
+                  aria-describedby={`${ids}-cu-d`}
+                  checked={customsOn}
+                  onCheckedChange={setCustomsOn}
+                />
+              </div>
+              {customsOn && (
+                <>
+                  <ol className="space-y-2">
+                    {customTiers.map((t, i) => (
+                      <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
+                        <span className="whitespace-nowrap">Delivered within</span>
+                        <Input
+                          inputMode="decimal"
+                          className="h-9 w-16"
+                          aria-label={`Delivery time ${i + 1}, in days`}
+                          value={t.withinDays}
+                          onChange={(e) =>
+                            setCustomTiers((ts) => ts.map((x, j) => (j === i ? { ...x, withinDays: e.target.value.replace(/[^\d.]/g, "") } : x)))
+                          }
+                        />
+                        <span className="whitespace-nowrap">days:</span>
+                        <Input
+                          inputMode="decimal"
+                          className="h-9 w-16"
+                          aria-label={`Share for delivery time ${i + 1}, percent`}
+                          value={t.percent}
+                          onChange={(e) =>
+                            setCustomTiers((ts) => ts.map((x, j) => (j === i ? { ...x, percent: e.target.value.replace(/[^\d.]/g, "") } : x)))
+                          }
+                        />
+                        <span className="whitespace-nowrap">% of the sale</span>
+                        {customTiers.length > 1 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Remove delivery time ${i + 1}`}
+                            onClick={() => setCustomTiers((ts) => ts.filter((_, j) => j !== i))}
+                          >
+                            Remove
+                          </Button>
+                        )}
+                      </li>
+                    ))}
+                    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
+                      <span className="whitespace-nowrap">Later than that:</span>
+                      <Input
+                        inputMode="decimal"
+                        className="h-9 w-16"
+                        aria-label="Share when delivered later, percent"
+                        value={laterPercent}
+                        onChange={(e) => setLaterPercent(e.target.value.replace(/[^\d.]/g, ""))}
+                      />
+                      <span className="whitespace-nowrap">% of the sale</span>
+                    </li>
+                  </ol>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={customTiers.length >= 6}
+                    onClick={() =>
+                      setCustomTiers((ts) => [
+                        ...ts,
+                        { withinDays: String((Number(ts[ts.length - 1]?.withinDays) || 0) + 7), percent: laterPercent || "0" },
+                      ])
+                    }
+                  >
+                    <Plus aria-hidden="true" />
+                    Add a delivery time
+                  </Button>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor={`${ids}-cu-tpl`}>Their custom requests</Label>
+                      <Select value={customTemplateId ?? "any"} onValueChange={(v) => setCustomTemplateId(v === "any" ? null : v)}>
+                        <SelectTrigger id={`${ids}-cu-tpl`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="any">Any request named &ldquo;custom&rdquo;</SelectItem>
+                          {templates.map((t) => (
+                            <SelectItem key={t.id} value={t.id}>
+                              {t.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor={`${ids}-cu-cur`}>Sale prices are in</Label>
+                      <Select value={customsCurrency} onValueChange={setCustomsCurrency}>
+                        <SelectTrigger id={`${ids}-cu-cur`} className="w-[120px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {CURRENCIES.map((c) => (
+                            <SelectItem key={c} value={c}>
+                              {c}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <p className="text-[13px] text-ink-2">
+                    Delivery time runs from when the request is sent to when they submit it. On a $250 custom, 30% / 25% / 20%
+                    pays $75, $62.50 or $50.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+
+          <div className="flex items-start justify-between gap-4 rounded-[10px] border border-line p-4">
+            <div>
+              <Label id={`${ids}-vis-l`} htmlFor={`${ids}-vis`} className="text-[15px] font-semibold">
+                {first} can read this contract
+              </Label>
+              <p id={`${ids}-vis-d`} className="mt-1 text-[13px] text-ink-2">
+                In their portal, under Settings: their pay, raises, paydays and every clause, with what each has come to.
+              </p>
+            </div>
+            <Switch
+              id={`${ids}-vis`}
+              aria-labelledby={`${ids}-vis-l`}
+              aria-describedby={`${ids}-vis-d`}
+              checked={visibleToCreator}
+              onCheckedChange={setVisibleToCreator}
+            />
+          </div>
         </div>
 
         <DialogFooter className="gap-2 sm:justify-between">
-          {initial ? (
+          {initial && !onDraft ? (
             confirmRemove ? (
               <Button variant="outline" className="text-late" disabled={saving} onClick={() => void save(true)}>
                 Remove it, ticker included
@@ -897,7 +1141,7 @@ function ContractDialog({
             </Button>
             <Button onClick={() => void save()} disabled={saving}>
               {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
-              Save contract
+              {onDraft ? "Use this contract" : "Save contract"}
             </Button>
           </div>
         </DialogFooter>

@@ -156,7 +156,12 @@ export function OverdueTicker() {
           </>
         )}
 
-        <details className="mt-4 text-[13px] text-ink-2">
+        <p className="mt-4 text-[13px]">
+          <Link href="/creator/contract" className="font-medium underline underline-offset-[3px]">
+            Your contract
+          </Link>
+        </p>
+        <details className="mt-2 text-[13px] text-ink-2">
           <summary className="cursor-pointer select-none font-medium text-ink">How this works</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 leading-normal">
             {t.rules.steps.map((s, i) => (
