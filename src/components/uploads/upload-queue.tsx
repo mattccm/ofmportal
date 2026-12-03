@@ -17,6 +17,8 @@ import {
 import { cn } from "@/lib/utils";
 import { formatFileSize } from "@/lib/file-utils";
 import type { QueuedFile, UploadStatus } from "@/hooks/use-file-upload";
+import { useT } from "@/components/i18n/language-provider";
+import type { T } from "@/lib/i18n";
 
 export interface UploadQueueProps {
   queue: QueuedFile[];
@@ -60,14 +62,41 @@ function formatSpeed(bytesPerSecond: number): string {
 }
 
 /** The creator's own words for each upload state */
-const STATUS_WORD: Record<UploadStatus, string> = {
-  pending: "Waiting",
-  uploading: "Uploading",
-  paused: "Paused",
-  completed: "Uploaded",
-  error: "Didn't upload",
-  cancelled: "Cancelled",
-};
+function statusWord(status: UploadStatus, t: T): string {
+  switch (status) {
+    case "pending":
+      return t("Waiting");
+    case "uploading":
+      return t("Uploading");
+    case "paused":
+      return t("Paused");
+    case "completed":
+      return t("Uploaded");
+    case "error":
+      return t("Didn't upload");
+    case "cancelled":
+      return t("Cancelled");
+  }
+}
+
+/**
+ * Why an upload failed, in the viewer's language: the upload routes' and the
+ * uploader's sentences are looked up (src/lib/i18n/es/request.ts); the ones
+ * with a number in them keep it.
+ */
+export function uploadErrorWords(error: string, t: T): string {
+  let m = /^Upload failed with status (\d+)$/.exec(error);
+  if (m) return t("Upload failed with status {status}", { status: m[1] });
+  m = /^File type "(.*)" is not allowed$/.exec(error);
+  if (m) return t('File type "{type}" is not allowed', { type: m[1] });
+  m = /^Part (\d+) failed with status (\d+)$/.exec(error);
+  if (m) return t("Part {n} failed with status {status}", { n: m[1], status: m[2] });
+  m = /^Network error uploading part (\d+)$/.exec(error);
+  if (m) return t("Network error uploading part {n}", { n: m[1] });
+  m = /^Part (\d+) failed$/.exec(error);
+  if (m) return t("Part {n} failed", { n: m[1] });
+  return t(error);
+}
 
 /** A thin bar that fills by transform only, so it never reflows the row */
 function Bar({ value, tone }: { value: number; tone: "ready" | "ink" | "late" }) {
@@ -128,16 +157,18 @@ function RowAction({
 }
 
 function QueueItem({ file, onPause, onResume, onRetry, onCancel, onRemove }: QueueItemProps) {
+  const t = useT();
   const name = file.file.name;
   const meta: string[] = [formatFileSize(file.file.size)];
   if (file.status === "uploading") {
     meta.push(`${file.progress}%`);
     if (file.speed) meta.push(formatSpeed(file.speed));
-    if (file.timeRemaining !== undefined && file.timeRemaining > 0) meta.push(`${formatTime(file.timeRemaining)} left`);
+    if (file.timeRemaining !== undefined && file.timeRemaining > 0)
+      meta.push(t("{span} left", { span: formatTime(file.timeRemaining) }));
   } else {
-    meta.push(STATUS_WORD[file.status]);
+    meta.push(statusWord(file.status, t));
   }
-  if (file.retryCount > 0 && file.status !== "completed") meta.push(`try ${file.retryCount + 1}`);
+  if (file.retryCount > 0 && file.status !== "completed") meta.push(t("try {n}", { n: file.retryCount + 1 }));
 
   const showBar = file.status === "uploading" || file.status === "paused" || file.status === "completed";
 
@@ -154,7 +185,9 @@ function QueueItem({ file, onPause, onResume, onRetry, onCancel, onRemove }: Que
         </p>
         {file.status === "error" && file.error && (
           <p className="text-[13px] text-late">
-            {file.interrupted ? "The connection dropped. This carries on by itself." : `${file.error}. Tap retry to try again.`}
+            {file.interrupted
+              ? t("The connection dropped. This carries on by itself.")
+              : t("{error}. Tap retry to try again.", { error: uploadErrorWords(file.error, t) })}
           </p>
         )}
         {showBar && (
@@ -166,27 +199,27 @@ function QueueItem({ file, onPause, onResume, onRetry, onCancel, onRemove }: Que
 
       <div className="flex shrink-0 items-center">
         {file.status === "uploading" && onPause && (
-          <RowAction label={`Pause ${name}`} onClick={() => onPause(file.id)}>
+          <RowAction label={t("Pause {name}", { name })} onClick={() => onPause(file.id)}>
             <Pause className="size-4" />
           </RowAction>
         )}
         {file.status === "paused" && onResume && (
-          <RowAction label={`Resume ${name}`} onClick={() => onResume(file.id)}>
+          <RowAction label={t("Resume {name}", { name })} onClick={() => onResume(file.id)}>
             <Play className="size-4" />
           </RowAction>
         )}
         {file.status === "error" && onRetry && (
-          <RowAction label={`Retry ${name}`} onClick={() => onRetry(file.id)}>
+          <RowAction label={t("Retry {name}", { name })} onClick={() => onRetry(file.id)}>
             <RefreshCw className="size-4" />
           </RowAction>
         )}
         {(file.status === "uploading" || file.status === "pending" || file.status === "paused") && onCancel && (
-          <RowAction label={`Cancel ${name}`} onClick={() => onCancel(file.id)} tone="late">
+          <RowAction label={t("Cancel {name}", { name })} onClick={() => onCancel(file.id)} tone="late">
             <X className="size-4" />
           </RowAction>
         )}
         {(file.status === "completed" || file.status === "error" || file.status === "cancelled") && onRemove && (
-          <RowAction label={`Remove ${name} from this list`} onClick={() => onRemove(file.id)}>
+          <RowAction label={t("Remove {name} from this list", { name })} onClick={() => onRemove(file.id)}>
             <X className="size-4" />
           </RowAction>
         )}
@@ -213,6 +246,7 @@ export function UploadQueue({
   collapsible = true,
   maxVisibleItems = 5,
 }: UploadQueueProps) {
+  const t = useT();
   const [isExpanded, setIsExpanded] = useState(true);
   const [showAll, setShowAll] = useState(false);
 
@@ -246,19 +280,19 @@ export function UploadQueue({
 
   const active = stats.uploading + stats.pending + stats.paused + stats.waiting;
   const heading = active > 0
-    ? `Uploading ${active} file${active !== 1 ? "s" : ""}`
+    ? t(active === 1 ? "Uploading 1 file" : "Uploading {n} files", { n: active })
     : stats.error > 0
-      ? `${stats.error} file${stats.error !== 1 ? "s" : ""} didn't upload`
-      : `${stats.completed} file${stats.completed !== 1 ? "s" : ""} uploaded`;
+      ? t(stats.error === 1 ? "1 file didn't upload" : "{n} files didn't upload", { n: stats.error })
+      : t(stats.completed === 1 ? "1 file uploaded" : "{n} files uploaded", { n: stats.completed });
 
   return (
-    <section className={cn("rounded-[var(--tw-r-ctl)] bg-well px-3 py-2", className)} aria-label="Uploads in progress">
+    <section className={cn("rounded-[var(--tw-r-ctl)] bg-well px-3 py-2", className)} aria-label={t("Uploads in progress")}>
       <div className="flex min-h-11 items-center gap-2">
         <p className="flex-1 text-sm font-semibold text-ink" aria-live="polite">
           {heading}
           {isUploading && totalSize > 0 && (
             <span className="ml-2 font-normal text-ink-2 tabular-nums">
-              {formatFileSize(uploadedSize)} of {formatFileSize(totalSize)} · {totalProgress}%
+              {t("{done} of {total}", { done: formatFileSize(uploadedSize), total: formatFileSize(totalSize) })} · {totalProgress}%
             </span>
           )}
         </p>
@@ -270,7 +304,7 @@ export function UploadQueue({
             className="size-11 md:size-9"
             onClick={() => setIsExpanded(!isExpanded)}
             aria-expanded={isExpanded}
-            aria-label={isExpanded ? "Hide the upload list" : "Show the upload list"}
+            aria-label={t(isExpanded ? "Hide the upload list" : "Show the upload list")}
           >
             {isExpanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
           </Button>
@@ -280,7 +314,9 @@ export function UploadQueue({
       {isUploading && totalSize > 0 && <Bar value={totalProgress} tone="ready" />}
       {active > 0 && (
         <p className="mt-1.5 text-[13px] leading-normal text-ink-2">
-          Keep this page open until it finishes. If you switch apps or your screen locks, it stops and carries on when you come back.
+          {t(
+            "Keep this page open until it finishes. If you switch apps or your screen locks, it stops and carries on when you come back."
+          )}
         </p>
       )}
 
@@ -305,24 +341,24 @@ export function UploadQueue({
               {hasActiveUploads && stats.paused < stats.pending + stats.uploading && onPauseAll && (
                 <Button type="button" variant="ghost" size="sm" className="h-11 md:h-9" onClick={onPauseAll}>
                   <Pause className="size-4" />
-                  Pause all
+                  {t("Pause all")}
                 </Button>
               )}
               {stats.paused > 0 && onResumeAll && (
                 <Button type="button" variant="ghost" size="sm" className="h-11 md:h-9" onClick={onResumeAll}>
                   <Play className="size-4" />
-                  Resume all
+                  {t("Resume all")}
                 </Button>
               )}
               {sortedQueue.length > maxVisibleItems && (
                 <Button type="button" variant="ghost" size="sm" className="h-11 md:h-9" onClick={() => setShowAll(!showAll)}>
-                  {showAll ? "Show fewer" : `Show ${hiddenCount} more`}
+                  {showAll ? t("Show fewer") : t("Show {n} more", { n: hiddenCount })}
                 </Button>
               )}
               <span className="flex-1" />
               {hasCompletedOrFailed && onClearCompleted && (
                 <Button type="button" variant="ghost" size="sm" className="h-11 text-ink-2 md:h-9" onClick={onClearCompleted}>
-                  Clear finished
+                  {t("Clear finished")}
                 </Button>
               )}
             </div>
@@ -341,6 +377,7 @@ export function UploadQueueInline({
   onClearCompleted,
   className,
 }: Pick<UploadQueueProps, "queue" | "totalProgress" | "isUploading" | "onClearCompleted" | "className">) {
+  const t = useT();
   const stats = useMemo(
     () => ({
       uploading: queue.filter((f) => f.status === "uploading").length,
@@ -354,15 +391,16 @@ export function UploadQueueInline({
 
   if (queue.length === 0) return null;
 
+  const going = stats.uploading + stats.pending;
   const line = isUploading
-    ? `Uploading ${stats.uploading + stats.pending} file${stats.uploading + stats.pending !== 1 ? "s" : ""}`
+    ? t(going === 1 ? "Uploading 1 file" : "Uploading {n} files", { n: going })
     : stats.completed === queue.length
-      ? "Everything uploaded"
+      ? t("Everything uploaded")
       : stats.waiting > 0
-        ? "Waiting for the connection to carry on"
+        ? t("Waiting for the connection to carry on")
         : stats.error > 0
-          ? `${stats.error} file${stats.error !== 1 ? "s" : ""} didn't upload`
-          : `${queue.length} in the list`;
+          ? t(stats.error === 1 ? "1 file didn't upload" : "{n} files didn't upload", { n: stats.error })
+          : t("{n} in the list", { n: queue.length });
 
   return (
     <div className={cn("flex items-center gap-3 rounded-[var(--tw-r-ctl)] bg-well p-3", className)}>
@@ -379,7 +417,7 @@ export function UploadQueueInline({
       </div>
       {stats.completed > 0 && onClearCompleted && (
         <Button type="button" variant="ghost" size="sm" className="h-11 md:h-9" onClick={onClearCompleted}>
-          Clear
+          {t("Clear")}
         </Button>
       )}
     </div>

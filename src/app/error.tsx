@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import * as Sentry from "@sentry/nextjs";
 import { Home, RefreshCw } from "lucide-react";
 import { ErrorShell } from "@/components/errors/error-shell";
+import { useLang } from "@/components/i18n/language-provider";
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -17,6 +18,7 @@ function isCreatorPath(pathname: string | null): boolean {
 }
 
 export default function Error({ error, reset }: ErrorProps) {
+  const { t } = useLang();
   const pathname = usePathname();
   const creator = isCreatorPath(pathname);
 
@@ -44,15 +46,16 @@ export default function Error({ error, reset }: ErrorProps) {
   return (
     <ErrorShell
       fullScreen
-      title="Something went wrong"
-      message="This page hit an unexpected error. Your data is safe, so try again or head back home."
+      title={t("Something went wrong")}
+      message={t("This page hit an unexpected error. Your data is safe, so try again or head back home.")}
       digest={error.digest}
-      primaryAction={{ label: "Try again", onClick: reset, icon: RefreshCw }}
+      primaryAction={{ label: t("Try again"), onClick: reset, icon: RefreshCw }}
       secondaryAction={
         creator
-          ? { label: "Go to my dashboard", href: "/creator/dashboard", icon: Home }
-          : { label: "Go to dashboard", href: "/dashboard", icon: Home }
+          ? { label: t("Go to my dashboard"), href: "/creator/dashboard", icon: Home }
+          : { label: t("Go to dashboard"), href: "/dashboard", icon: Home }
       }
+
     />
   );
 }

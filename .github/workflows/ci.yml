@@ -40,3 +40,8 @@ jobs:
       # 2026-10-24. Lower it as warnings get fixed so new ones fail CI.
       - name: Lint
         run: npx eslint src --max-warnings=297
+
+      # Every t("…") on creator screens, emails and texts has its Spanish
+      # (src/lib/i18n). Missing Spanish would show English to Spanish creators.
+      - name: Translations
+        run: node scripts/check-translations.mjs

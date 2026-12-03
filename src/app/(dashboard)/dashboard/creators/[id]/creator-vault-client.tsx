@@ -55,7 +55,7 @@ import { type Note } from "@/lib/notes-utils";
 import { CommunicationStatus } from "@/components/creators/communication-status";
 import { CommunicationPreferencesForm } from "@/components/creators/communication-preferences-form";
 import { ContactCreatorModal } from "@/components/creators/contact-creator-modal";
-import { EditCreatorProfileModal } from "@/components/creators/edit-creator-profile-modal";
+import { EditCreatorProfileModal, creatorLanguageLabel } from "@/components/creators/edit-creator-profile-modal";
 import { CreatorContractPanel } from "@/components/creators/contract-panel";
 import { CreatorUploads, type VaultUpload } from "@/components/creators/creator-uploads";
 import { OnTimeChart, type OnTimePoint } from "@/components/creators/on-time-chart";
@@ -100,6 +100,8 @@ export interface ProfileData {
     archivedAt: string | null;
     timezone: string | null;
     preferredContact: string | null;
+    /** "en" | "es", null until chosen; undefined when the role can't see it */
+    language?: string | null;
     createdAt: string;
     lastLoginAt: string | null;
     /** Their phone setup tasks; null when the role can't see activity */
@@ -510,6 +512,13 @@ export function CreatorVaultClient({
               <div>
                 <dt className="text-[13px] text-ink-2">Prefers</dt>
                 <dd className="mt-0.5 font-semibold text-ink">{contactLabel(creator.preferredContact)}</dd>
+              </div>
+            )}
+            {creator.language !== undefined && (
+              <div>
+                <dt className="text-[13px] text-ink-2">Language</dt>
+                <dd className="mt-0.5 font-semibold text-ink">{creatorLanguageLabel(creator.language)}</dd>
+                {!creator.language && <dd className="text-[13px] text-ink-2">English until they choose</dd>}
               </div>
             )}
             {creator.timezone && (

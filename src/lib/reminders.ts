@@ -1,8 +1,7 @@
 import { db } from "./db";
 import { sendReminderEmail, sendBatchedReminderEmail } from "./email";
 import { sendReminderSms, sendBatchedReminderSms } from "./sms";
-import { sendPushToCreator } from "./push";
-import { reminderUrgencyText } from "./reminder-copy";
+import { reminderPush, sendPushToCreator } from "./push";
 import { startOfDay, addDays } from "date-fns";
 import {
   processEscalations,
@@ -196,11 +195,7 @@ async function processScheduledReminders(today: Date, windowStart: Date, now: Da
 
       // And on their phone, if they turned notifications on (an email and a
       // text on one day share a tag, so the phone shows one)
-      await sendPushToCreator(request.creator.id, {
-        body: `You have content ${reminderUrgencyText(daysUntilDue)}.`,
-        url: `/creator/requests/${request.id}`,
-        tag: `reminder-${request.id}`,
-      }).catch(() => {});
+      await sendPushToCreator(request.creator.id, reminderPush(request.id, daysUntilDue)).catch(() => {});
 
       // Log the sent reminder
       await db.activityLog.create({

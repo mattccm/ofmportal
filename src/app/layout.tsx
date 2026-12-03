@@ -10,6 +10,8 @@ import { QueryProvider } from "@/components/providers/query-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { LanguageProvider } from "@/components/i18n/language-provider";
+import { requestLang } from "@/lib/i18n/server";
 
 // The one typeface of the Title Wall world.
 const onest = Onest({
@@ -85,14 +87,17 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Creator screens and sign-in in this device's language (src/lib/i18n);
+  // the dashboard pins English
+  const lang = await requestLang();
   return (
     <html
-      lang="en"
+      lang={lang}
       className="dark scroll-smooth"
       style={{ colorScheme: "dark" }}
       suppressHydrationWarning
@@ -101,15 +106,17 @@ export default function RootLayout({
         className={`${onest.variable} ${mono.variable} font-sans antialiased`}
       >
         <ThemeProvider>
-          <QueryProvider>
-            <AuthProvider>
-              <KeyboardShortcutsProvider>
-                {children}
-                <InstallPrompt />
-                <Toaster position="bottom-center" />
-              </KeyboardShortcutsProvider>
-            </AuthProvider>
-          </QueryProvider>
+          <LanguageProvider initial={lang}>
+            <QueryProvider>
+              <AuthProvider>
+                <KeyboardShortcutsProvider>
+                  {children}
+                  <InstallPrompt />
+                  <Toaster position="bottom-center" />
+                </KeyboardShortcutsProvider>
+              </AuthProvider>
+            </QueryProvider>
+          </LanguageProvider>
         </ThemeProvider>
       </body>
     </html>

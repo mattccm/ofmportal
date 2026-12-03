@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { ChevronLeft, ChevronRight, Check, X } from "lucide-react";
+import { useLang } from "@/components/i18n/language-provider";
 
 // TYPES
 
@@ -48,6 +49,7 @@ export function OnboardingWizard({
   onStepComplete,
   className,
 }: OnboardingWizardProps) {
+  const { t } = useLang();
   const [currentStep, setCurrentStep] = useState(0);
 
   const progress = ((currentStep + 1) / steps.length) * 100;
@@ -102,10 +104,10 @@ export function OnboardingWizard({
         {showProgress && (
           <div className="space-y-2">
             <div className="flex justify-between text-xs text-muted-foreground">
-              <span>Step {currentStep + 1} of {steps.length}</span>
-              <span>{Math.round(progress)}% complete</span>
+              <span>{t("Step {n} of {total}", { n: currentStep + 1, total: steps.length })}</span>
+              <span>{t("{n}% complete", { n: Math.round(progress) })}</span>
             </div>
-            <Progress aria-label="Setup progress" value={progress} className="h-2" />
+            <Progress aria-label={t("Setup progress")} value={progress} className="h-2" />
           </div>
         )}
 
@@ -152,7 +154,7 @@ export function OnboardingWizard({
             {!isFirstStep && (
               <Button variant="ghost" onClick={handlePrev}>
                 <ChevronLeft className="h-4 w-4 mr-1" />
-                Back
+                {t("Back")}
               </Button>
             )}
           </div>
@@ -161,18 +163,18 @@ export function OnboardingWizard({
             {allowSkip && (
               <Button variant="ghost" onClick={handleSkip}>
                 <X className="h-4 w-4 mr-1" />
-                Skip
+                {t("Skip")}
               </Button>
             )}
             <Button onClick={handleNext}>
               {isLastStep ? (
                 <>
                   <Check className="h-4 w-4 mr-1" />
-                  Complete
+                  {t("Complete")}
                 </>
               ) : (
                 <>
-                  Next
+                  {t("Next")}
                   <ChevronRight className="h-4 w-4 ml-1" />
                 </>
               )}

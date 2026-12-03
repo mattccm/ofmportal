@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { useLang } from "@/components/i18n/language-provider";
 import { fillCell } from "./motion";
 import {
   FIELD_STATE_ICON,
@@ -10,7 +11,6 @@ import {
   fieldStateLabel,
   fieldStateShort,
   isUnsent,
-  stripLabel,
   type FieldState,
   type FieldSummary,
   type StateAudience,
@@ -37,6 +37,7 @@ export interface FieldCellProps {
  * motion).
  */
 export function FieldCell({ state, name, audience = "staff", unsent, className }: FieldCellProps) {
+  const { t } = useLang();
   const inner = useRef<HTMLElement | null>(null);
   const prev = useRef(state);
   useEffect(() => {
@@ -44,7 +45,8 @@ export function FieldCell({ state, name, audience = "staff", unsent, className }
     prev.current = state;
   }, [state]);
 
-  const label = fieldStateLabel(state, audience, unsent);
+  // The state words (src/components/title-wall/types.ts) are looked up in the reader's language
+  const label = t(fieldStateLabel(state, audience, unsent));
   return (
     <i
       ref={inner}
@@ -85,6 +87,7 @@ export interface StateWordProps extends StateIconProps {
  * overdue, which ask the reader to act.
  */
 export function StateWord({ state, unsent, audience = "staff", className, children }: StateWordProps) {
+  const { t } = useLang();
   const loud = !isUnsent(state, unsent, audience) && (state === "changes" || state === "overdue");
   return (
     <span
@@ -95,7 +98,7 @@ export function StateWord({ state, unsent, audience = "staff", className, childr
       )}
     >
       <StateIcon state={state} unsent={unsent} audience={audience} />
-      {children ?? fieldStateShort(state, audience, unsent)}
+      {children ?? t(fieldStateShort(state, audience, unsent))}
     </span>
   );
 }
@@ -117,7 +120,9 @@ export interface FieldStripProps {
 
 /** The field strip: every field of a request, in order, as state. */
 export function FieldStrip({ fields, variant = "cells", audience = "staff", className, label }: FieldStripProps) {
-  const name = label ?? stripLabel(fields, audience);
+  const { t } = useLang();
+  // stripLabel() in the reader's language: "Cover photo: Approved; Set photos: Waiting for review"
+  const name = label ?? fields.map((f) => `${f.name}: ${t(fieldStateLabel(f.state, audience, f.unsent))}`).join("; ");
 
   if (variant === "labelled") {
     return (
@@ -128,7 +133,7 @@ export function FieldStrip({ fields, variant = "cells", audience = "staff", clas
             <span className="tw-lstrip-name" aria-hidden="true">{f.name}</span>
             <span className="tw-lstrip-state" aria-hidden="true">
               <StateIcon state={f.state} unsent={f.unsent} audience={audience} className="size-3" />
-              {fieldStateShort(f.state, audience, f.unsent)}
+              {t(fieldStateShort(f.state, audience, f.unsent))}
             </span>
           </li>
         ))}

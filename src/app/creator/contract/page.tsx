@@ -7,8 +7,10 @@ import { ChevronLeft } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDueOn, formatStamp, useViewerTimeZone } from "@/components/title-wall";
 import { cn } from "@/lib/utils";
+import { rich, useLang } from "@/components/i18n/language-provider";
+import { payTypeWord } from "@/components/portal/contract-link";
+import type { T } from "@/lib/i18n";
 import {
-  PAY_TYPE_LABEL,
   customsWords,
   fmtPercent,
   money,
@@ -59,21 +61,26 @@ interface MyContract {
 const cents = (n: number, c: string) => money(n / 100, c);
 const sectionH = "mb-2 text-[17px] font-semibold leading-snug";
 const tile = "rounded-[var(--tw-r-tile)] bg-tile p-4";
-const PAYOUT_STATUS = { open: "Not invoiced yet", invoiced: "Invoiced", paid: "Paid" } as const;
+/** A payout's status: "Not invoiced yet", "Invoiced", "Paid" */
+function payoutStatus(status: "open" | "invoiced" | "paid", t: T): string {
+  return status === "open" ? t("Not invoiced yet") : status === "invoiced" ? t("Invoiced") : t("Paid");
+}
 
-function days(d: number): string {
+function days(d: number, t: T): string {
   if (d < 1) {
     const h = Math.max(1, Math.round(d * 24));
-    return `${h} hour${h === 1 ? "" : "s"}`;
+    return h === 1 ? t("1 hour") : t("{n} hours", { n: h });
   }
   const x = Math.round(d * 10) / 10;
-  return `${x} day${x === 1 ? "" : "s"}`;
+  return x === 1 ? t("1 day") : t("{n} days", { n: x });
 }
 
 /** The creator's own contract: their pay, raises, paydays and every clause, with what each has come to. */
 export default function CreatorContractPage() {
   const router = useRouter();
   const tz = useViewerTimeZone();
+  const { t, lang } = useLang();
+  const day = (d: string) => formatDueOn(d, lang);
   const [data, setData] = useState<MyContract | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -92,7 +99,7 @@ export default function CreatorContractPage() {
   const back = (
     <Link href="/creator/settings" className="inline-flex min-h-11 items-center gap-1 text-[15px] text-ink-2 hover:text-ink">
       <ChevronLeft className="size-4" aria-hidden="true" />
-      Settings
+      {t("Settings")}
     </Link>
   );
 
@@ -100,16 +107,18 @@ export default function CreatorContractPage() {
     return (
       <div className="px-4 pt-5 lg:max-w-[640px] lg:px-6 lg:pt-10">
         {back}
-        <h1 className="mt-2 text-[22px] font-semibold leading-tight lg:text-[26px]">Your contract</h1>
+        <h1 className="mt-2 text-[22px] font-semibold leading-tight lg:text-[26px]">{t("Your contract")}</h1>
         <p className={cn(tile, "mt-4 text-[15px] text-ink-2")}>
-          {failed ? "Your contract didn't load. Check your connection, then try again." : "There's no contract to show here. Ask your team if you think there should be."}
+          {failed
+            ? t("Your contract didn't load. Check your connection, then try again.")
+            : t("There's no contract to show here. Ask your team if you think there should be.")}
         </p>
       </div>
     );
   }
   if (!data?.contract) {
     return (
-      <div className="px-4 pt-5 lg:max-w-[640px] lg:px-6 lg:pt-10" role="status" aria-label="Loading your contract">
+      <div className="px-4 pt-5 lg:max-w-[640px] lg:px-6 lg:pt-10" role="status" aria-label={t("Loading your contract")}>
         <Skeleton className="h-8 w-48" />
         <Skeleton className="mt-6 h-40 w-full" />
       </div>
@@ -127,39 +136,41 @@ export default function CreatorContractPage() {
   return (
     <div className="px-4 pb-10 pt-5 lg:max-w-[640px] lg:px-6 lg:pt-10">
       {back}
-      <h1 className="mt-2 text-[22px] font-semibold leading-tight tracking-[-0.01em] lg:text-[26px]">Your contract</h1>
-      <p className="mt-1 text-[15px] leading-normal text-ink-2">{PAY_TYPE_LABEL[contract.type]}</p>
+      <h1 className="mt-2 text-[22px] font-semibold leading-tight tracking-[-0.01em] lg:text-[26px]">{t("Your contract")}</h1>
+      <p className="mt-1 text-[15px] leading-normal text-ink-2">{payTypeWord(contract.type, t)}</p>
 
       {(now || upcoming) && (
         <section aria-labelledby="pay-h" className="mt-6">
           <h2 id="pay-h" className={sectionH}>
-            Your pay
+            {t("Your pay")}
           </h2>
           <div className={cn(tile, "space-y-3 text-[15px]")}>
             {now ? (
               <p>
-                <span className="text-[22px] font-semibold tabular-nums">{money(now.amount, now.currency)}</span> a {now.per}
-                {current && <span className="text-ink-2"> since {formatDueOn(current.from)}</span>}
+                {rich(now.per === "month" ? t("{amount} a month") : t("{amount} a week"), {
+                  amount: <span className="text-[22px] font-semibold tabular-nums">{money(now.amount, now.currency)}</span>,
+                })}
+                {current && <span className="text-ink-2"> {t("since {day}", { day: day(current.from) })}</span>}
               </p>
             ) : (
-              upcoming && <p>Starts {formatDueOn(upcoming.from)}</p>
+              upcoming && <p>{t("Starts {day}", { day: day(upcoming.from) })}</p>
             )}
-            {current && <p className="text-[14px] text-ink-2">{rateWords(current)}.</p>}
+            {current && <p className="text-[14px] text-ink-2">{rateWords(current, lang)}.</p>}
             {raise && (
               <p>
-                Next raise: <span className="font-semibold tabular-nums">{money(raise.amount, raise.currency)}</span> a {raise.per}{" "}
-                from {formatDueOn(raise.on)}
+                {rich(raise.per === "month" ? t("Next raise: {amount} a month from {day}") : t("Next raise: {amount} a week from {day}"), {
+                  amount: <span className="font-semibold tabular-nums">{money(raise.amount, raise.currency)}</span>,
+                  day: day(raise.on),
+                })}
               </p>
             )}
-            {upcoming && current && (
-              <p>
-                From {formatDueOn(upcoming.from)}: {rateWords(upcoming)}
-              </p>
-            )}
+            {upcoming && current && <p>{t("From {day}: {rate}", { day: day(upcoming.from), rate: rateWords(upcoming, lang) })}</p>}
             {payday && (
               <p>
-                Next payday: <span className="font-semibold">{formatDueOn(payday.day)}</span>,{" "}
-                <span className="tabular-nums">{money(payday.amount, payday.currency)}</span> before anything below
+                {rich(t("Next payday: {day}, {amount} before anything below"), {
+                  day: <span className="font-semibold">{day(payday.day)}</span>,
+                  amount: <span className="tabular-nums">{money(payday.amount, payday.currency)}</span>,
+                })}
               </p>
             )}
           </div>
@@ -169,26 +180,31 @@ export default function CreatorContractPage() {
       {rules && (
         <section aria-labelledby="late-h" className="mt-8">
           <h2 id="late-h" className={sectionH}>
-            Late requests
+            {t("Late requests")}
           </h2>
           <div className={cn(tile, "text-[15px]")}>
-            <p className="text-ink-2">A request is late once its due day ends in your time zone, until you submit it.</p>
+            <p className="text-ink-2">{t("A request is late once its due day ends in your time zone, until you submit it.")}</p>
             <ul className="mt-3 list-disc space-y-1 pl-5">
-              {rules.steps.map((s, i) => (
-                <li key={i}>
-                  {stepLabel(i, rules)}: −{fmtPercent(s.percent)} of a week&apos;s pay a request
-                  {s.maxTasks > 0 ? `, up to ${s.maxTasks} a week` : ""}
-                </li>
-              ))}
-              <li>Never more than −{fmtPercent(rules.capPercent)} in one week.</li>
+              {rules.steps.map((s, i) => {
+                const step = stepLabel(i, rules, lang);
+                const percent = fmtPercent(s.percent);
+                return (
+                  <li key={i}>
+                    {s.maxTasks > 0
+                      ? t("{step}: −{percent} of a week's pay a request, up to {n} a week", { step, percent, n: s.maxTasks })
+                      : t("{step}: −{percent} of a week's pay a request", { step, percent })}
+                  </li>
+                );
+              })}
+              <li>{t("Never more than −{percent} in one week.", { percent: fmtPercent(rules.capPercent) })}</li>
               {rules.minNoticeDays > 0 && (
-                <li>Only requests sent at least {rules.minNoticeDays} days before they&apos;re due count.</li>
+                <li>{t("Only requests sent at least {n} days before they're due count.", { n: rules.minNoticeDays })}</li>
               )}
             </ul>
             {rules.showCreator && (
               <p className="mt-3">
                 <Link href="/creator/dashboard" className="font-medium underline underline-offset-[3px]">
-                  See this week on your home page
+                  {t("See this week on your home page")}
                 </Link>
               </p>
             )}
@@ -199,11 +215,11 @@ export default function CreatorContractPage() {
       {contract.customs && (
         <section aria-labelledby="customs-h" className="mt-8">
           <h2 id="customs-h" className={sectionH}>
-            Custom requests
+            {t("Custom requests")}
           </h2>
           <div className={cn(tile, "text-[15px]")}>
-            <p>You earn a share of what each custom sells for: {customsWords(contract.customs)}.</p>
-            <p className="mt-1 text-[14px] text-ink-2">The time runs from when the request is sent to you to when you submit it.</p>
+            <p>{t("You earn a share of what each custom sells for: {terms}.", { terms: customsWords(contract.customs, lang) })}</p>
+            <p className="mt-1 text-[14px] text-ink-2">{t("The time runs from when the request is sent to you to when you submit it.")}</p>
             {data.customs.length > 0 && (
               <ul className="mt-3 divide-y divide-line border-y border-line">
                 {data.customs.map((c) => (
@@ -214,20 +230,26 @@ export default function CreatorContractPage() {
                       </Link>
                       <span className="block text-[13px] text-ink-2">
                         {c.deliveredAt
-                          ? `In after ${days(c.days)}: ${fmtPercent(c.percent)}${c.salePriceCents != null ? ` of ${cents(c.salePriceCents, c.currency)}` : ""}`
+                          ? c.salePriceCents != null
+                            ? t("In after {time}: {percent} of {price}", {
+                                time: days(c.days, t),
+                                percent: fmtPercent(c.percent),
+                                price: cents(c.salePriceCents, c.currency),
+                              })
+                            : t("In after {time}: {percent}", { time: days(c.days, t), percent: fmtPercent(c.percent) })
                           : c.nextDeadline
-                            ? `Submit by ${formatStamp(c.nextDeadline, tz)} for ${fmtPercent(c.percent)}`
-                            : `Submit it for ${fmtPercent(c.percent)}`}
+                            ? t("Submit by {time} for {percent}", { time: formatStamp(c.nextDeadline, tz, lang), percent: fmtPercent(c.percent) })
+                            : t("Submit it for {percent}", { percent: fmtPercent(c.percent) })}
                       </span>
                     </span>
                     <span className="shrink-0 text-right tabular-nums">
                       {c.payCents != null ? (
                         <>
                           <span className="font-semibold">{cents(c.payCents, c.currency)}</span>
-                          <span className="block text-[13px] text-ink-2">{c.paid ? "Paid" : c.deliveredAt ? "On your next pay" : ""}</span>
+                          <span className="block text-[13px] text-ink-2">{c.paid ? t("Paid") : c.deliveredAt ? t("On your next pay") : ""}</span>
                         </>
                       ) : (
-                        <span className="text-[13px] text-ink-2">{c.deliveredAt ? "Price to come" : ""}</span>
+                        <span className="text-[13px] text-ink-2">{c.deliveredAt ? t("Price to come") : ""}</span>
                       )}
                     </span>
                   </li>
@@ -241,27 +263,35 @@ export default function CreatorContractPage() {
       {contract.commission && (
         <section aria-labelledby="commission-h" className="mt-8">
           <h2 id="commission-h" className={sectionH}>
-            Commission
+            {t("Commission")}
           </h2>
           <div className={cn(tile, "text-[15px]")}>
             <p>
-              The agency&apos;s share is {fmtPercent(contract.commission.percent)} of each payout you receive. Upload each payslip to
-              your payslip request; you&apos;re invoiced for the agency&apos;s share
-              {contract.commission.dueDays ? `, due ${contract.commission.dueDays} days after the invoice` : ""}.
+              {contract.commission.dueDays
+                ? t(
+                    "The agency's share is {percent} of each payout you receive. Upload each payslip to your payslip request; you're invoiced for the agency's share, due {n} days after the invoice.",
+                    { percent: fmtPercent(contract.commission.percent), n: contract.commission.dueDays }
+                  )
+                : t(
+                    "The agency's share is {percent} of each payout you receive. Upload each payslip to your payslip request; you're invoiced for the agency's share.",
+                    { percent: fmtPercent(contract.commission.percent) }
+                  )}
             </p>
             {data.payouts.length > 0 && (
               <ul className="mt-3 divide-y divide-line border-y border-line">
                 {data.payouts.map((p) => (
                   <li key={p.id} className="flex items-baseline justify-between gap-3 py-2.5 text-[14px]">
                     <span>
-                      <span className="font-medium tabular-nums">{cents(p.amountCents, p.currency)}</span> received{" "}
-                      {formatDueOn(p.receivedOn)}
+                      {rich(t("{amount} received {day}"), {
+                        amount: <span className="font-medium tabular-nums">{cents(p.amountCents, p.currency)}</span>,
+                        day: day(p.receivedOn),
+                      })}
                       <span className="block text-[13px] text-ink-2">
-                        Agency&apos;s {fmtPercent(p.percent)}: {cents(p.commissionCents, p.currency)}
+                        {t("Agency's {percent}: {amount}", { percent: fmtPercent(p.percent), amount: cents(p.commissionCents, p.currency) })}
                       </span>
                     </span>
                     <span className="shrink-0 text-right text-[13px] text-ink-2">
-                      {PAYOUT_STATUS[p.status]}
+                      {payoutStatus(p.status, t)}
                       {p.invoiceNumber ? <span className="block">{p.invoiceNumber}</span> : null}
                     </span>
                   </li>

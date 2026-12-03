@@ -1,3 +1,4 @@
+import { LANGS } from "@/lib/i18n";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { cleanBrowserTimeZone } from "@/lib/due";
@@ -170,6 +171,8 @@ const updateCreatorSchema = z.object({
   avatar: z.string().optional().nullable(),
   preferredContact: z.enum(["EMAIL", "SMS", "BOTH"]).optional(),
   timezone: z.string().optional(),
+  // Their portal, emails and texts (src/lib/i18n); null = not chosen yet
+  language: z.enum(LANGS).optional().nullable(),
   notes: z.string().optional().nullable(),
   contentPreferences: z.record(z.string(), z.unknown()).optional(),
   // Archive lifecycle toggle: true archives, false unarchives (restores) the creator.
@@ -218,6 +221,7 @@ export async function PATCH(
       timezone: "creatorInfo.location",
       contentPreferences: "creatorInfo.preferences",
       preferredContact: "creatorInfo.preferences",
+      language: "creatorInfo.preferences",
     };
     const norm = (v: unknown) => (v === "" || v === undefined ? null : JSON.stringify(v));
     for (const field of editedFields) {

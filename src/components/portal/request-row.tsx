@@ -5,7 +5,8 @@ import { Countdown, FieldStrip, StateWord, formatDay, formatDueOn, requestStatus
 import { isRequestOverdue } from "@/lib/request-status";
 import type { CreatorFieldStateRow } from "@/lib/creator-field-states";
 import { cn } from "@/lib/utils";
-import { ACTIONABLE, IN_REVIEW, STATUS_WORD, creatorSummary, toStrip } from "./creator-words";
+import { useLang } from "@/components/i18n/language-provider";
+import { ACTIONABLE, IN_REVIEW, creatorSummary, statusWord, toStrip } from "./creator-words";
 
 export interface RequestRowData {
   id: string;
@@ -30,7 +31,9 @@ export function RequestRow({ request: r, compact = false }: { request: RequestRo
   const strip = toStrip(r.fieldStates);
   const state = requestStatusState(r.status, late);
   const tz = useViewerTimeZone();
-  const dueDay = formatDueOn(r.dueOn ?? r.dueDate);
+  const { t, lang } = useLang();
+  const dueDay = formatDueOn(r.dueOn ?? r.dueDate, lang);
+  const notes = r.unreadFeedbackCount ?? 0;
   return (
     <Link
       href={`/creator/requests/${r.id}`}
@@ -46,7 +49,7 @@ export function RequestRow({ request: r, compact = false }: { request: RequestRo
         {state ? (
           <StateWord state={state} audience="creator" className="self-center" />
         ) : (
-          <span className="shrink-0 text-[13px] font-medium text-ink-2">{STATUS_WORD[r.status] ?? "Open"}</span>
+          <span className="shrink-0 text-[13px] font-medium text-ink-2">{statusWord(r.status, lang) ?? t("Open")}</span>
         )}
       </span>
       <span className="mt-0.5 block text-[14px] text-ink-2">
@@ -55,23 +58,23 @@ export function RequestRow({ request: r, compact = false }: { request: RequestRo
             <Countdown due={r.dueDate} /> · {dueDay}
           </>
         ) : IN_REVIEW.has(r.status) && r.submittedAt ? (
-          `Submitted ${formatDay(r.submittedAt, tz)}`
+          t("Submitted {day}", { day: formatDay(r.submittedAt, tz, lang) })
         ) : r.dueDate ? (
-          `Due ${dueDay}`
+          t("Due {day}", { day: dueDay })
         ) : (
-          `Sent ${formatDay(r.createdAt, tz)}`
+          t("Sent {day}", { day: formatDay(r.createdAt, tz, lang) })
         )}
-        {r.unreadFeedbackCount ? (
+        {notes ? (
           <span className="text-ink">
             {" "}
-            · {r.unreadFeedbackCount} new {r.unreadFeedbackCount === 1 ? "note" : "notes"}
+            · {notes === 1 ? t("1 new note") : t("{n} new notes", { n: notes })}
           </span>
         ) : null}
       </span>
       {strip.length > 0 && (
         <span className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <FieldStrip fields={strip} audience="creator" className="flex-wrap" />
-          <span className="min-w-0 truncate text-[13px] text-ink-2">{creatorSummary(r.fieldStates)}</span>
+          <span className="min-w-0 truncate text-[13px] text-ink-2">{creatorSummary(r.fieldStates, lang)}</span>
         </span>
       )}
     </Link>

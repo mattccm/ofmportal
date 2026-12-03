@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { FilePreviewModal, type PreviewFile } from "@/components/preview";
 import type { TemplateField } from "@/lib/template-types";
+import { useT } from "@/components/i18n/language-provider";
 
 // Note: Dialog imports kept for VideoPlayer component
 
@@ -97,6 +98,7 @@ function getVideoThumbnailUrl(url: string): string | null {
 // VIDEO THUMBNAIL COMPONENT
 
 function VideoThumbnail({ url, onClick }: { url: string; onClick: () => void }) {
+  const t = useT();
   const [thumbnailSrc, setThumbnailSrc] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -142,14 +144,14 @@ function VideoThumbnail({ url, onClick }: { url: string; onClick: () => void }) 
   }, [url]);
 
   return (
-    <button aria-label="Play video example"
+    <button aria-label={t("Play video example")}
       onClick={onClick}
       className="group relative overflow-hidden rounded-lg border border-ctl hover:border-ctl-hi transition-colors"
     >
       {thumbnailSrc ? (
         <img
           src={thumbnailSrc}
-          alt="Video example"
+          alt={t("Video example")}
           className="h-20 w-auto max-w-[140px] object-cover"
         />
       ) : (
@@ -177,6 +179,7 @@ function VideoPlayer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useT();
   const videoInfo = getVideoEmbedUrl(url);
 
   if (!videoInfo) return null;
@@ -185,7 +188,7 @@ function VideoPlayer({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl w-[calc(100vw-2rem)] p-0 overflow-hidden rounded-lg">
         <DialogHeader className="sr-only">
-          <DialogTitle>Example Video</DialogTitle>
+          <DialogTitle>{t("Example Video")}</DialogTitle>
         </DialogHeader>
         <div className="relative aspect-video">
           {videoInfo.type === "direct" ? (
@@ -217,6 +220,7 @@ export function FieldExamplesDisplay({
   defaultExpanded = true, // Changed to true by default
   variant = "inline",
 }: FieldExamplesDisplayProps) {
+  const t = useT();
   const [expanded, setExpanded] = React.useState(defaultExpanded);
   const [previewOpen, setPreviewOpen] = React.useState(false);
   const [previewIndex, setPreviewIndex] = React.useState(0);
@@ -247,12 +251,12 @@ export function FieldExamplesDisplay({
     allExampleImages.map((img, index) => ({
       id: `example-${index}`,
       url: img.url,
-      fileName: img.caption || `Example ${index + 1}`,
-      originalName: img.caption || `Example ${index + 1}`,
+      fileName: img.caption || t("Example {n}", { n: index + 1 }),
+      originalName: img.caption || t("Example {n}", { n: index + 1 }),
       fileType: "image/jpeg",
       fileSize: 0,
     }))
-  , [allExampleImages]);
+  , [allExampleImages, t]);
 
   const handleImageClick = (index: number) => {
     setPreviewIndex(index);
@@ -270,7 +274,9 @@ export function FieldExamplesDisplay({
     return null;
   }
 
-  const examplesLabel = richContent?.examplesLabel || "Examples";
+  // The team's own label stays as they wrote it; ours is translated
+  const customExamplesLabel = richContent?.examplesLabel;
+  const examplesLabel = customExamplesLabel || t("Examples");
   const canToggleExamples = richContent?.showExamplesToggle !== false;
 
   // Card variant - more prominent display
@@ -293,7 +299,7 @@ export function FieldExamplesDisplay({
             <div className="flex-1 min-w-0">
               <h4 className="font-medium text-ink">{examplesLabel}</h4>
               {!expanded && (
-                <p className="text-xs text-ink-2">Click to expand</p>
+                <p className="text-xs text-ink-2">{t("Click to expand")}</p>
               )}
             </div>
           </button>
@@ -324,7 +330,7 @@ export function FieldExamplesDisplay({
           {/* Example Images */}
           {allExampleImages.length > 0 && (
             <div className="space-y-2">
-              <p className="text-[13px] font-medium text-ink-2">Photos</p>
+              <p className="text-[13px] font-medium text-ink-2">{t("Photos")}</p>
               <div className="flex flex-wrap gap-3">
                 {allExampleImages.map((img, index) => (
                   <button
@@ -334,7 +340,7 @@ export function FieldExamplesDisplay({
                   >
                     <img
                       src={img.url}
-                      alt={img.caption || `Example ${index + 1}`}
+                      alt={img.caption || t("Example {n}", { n: index + 1 })}
                       className="h-20 w-auto max-w-[140px] object-cover"
                       onError={(e) => {
                         e.currentTarget.parentElement!.style.display = "none";
@@ -358,7 +364,7 @@ export function FieldExamplesDisplay({
           {richContent?.exampleVideoUrl && (
             <div className="space-y-2">
               {allExampleImages.length === 0 && (
-                <p className="text-[13px] font-medium text-ink-2">Video</p>
+                <p className="text-[13px] font-medium text-ink-2">{t("Video")}</p>
               )}
               <div className="flex flex-wrap gap-3">
                 <VideoThumbnail
@@ -372,7 +378,7 @@ export function FieldExamplesDisplay({
           {/* Reference Links */}
           {richContent?.referenceLinks && richContent.referenceLinks.length > 0 && (
             <div className="space-y-2">
-              <p className="text-[13px] font-medium text-ink-2">Reference Links</p>
+              <p className="text-[13px] font-medium text-ink-2">{t("Reference Links")}</p>
               <div className="flex flex-wrap gap-2">
                 {richContent.referenceLinks.map((link, index) => (
                   <a
@@ -383,7 +389,7 @@ export function FieldExamplesDisplay({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-tile-hi text-ink text-sm hover:bg-raised-hi transition-colors"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
-                    {link.label || "View Link"}
+                    {link.label || t("View Link")}
                   </a>
                 ))}
               </div>
@@ -426,7 +432,9 @@ export function FieldExamplesDisplay({
             <ChevronRight className="h-3.5 w-3.5" />
           )}
           <span className="font-medium">
-            {expanded ? "Hide" : "View"} {examplesLabel}
+            {customExamplesLabel
+              ? t(expanded ? "Hide {label}" : "View {label}", { label: customExamplesLabel })
+              : t(expanded ? "Hide Examples" : "View Examples")}
           </span>
         </button>
       ) : examplesLabel ? (
@@ -454,7 +462,7 @@ export function FieldExamplesDisplay({
           {/* Example Images */}
           {allExampleImages.length > 0 && (
             <div className="space-y-2">
-              <p className="text-[13px] font-medium text-ink-2">Photos</p>
+              <p className="text-[13px] font-medium text-ink-2">{t("Photos")}</p>
               <div className="flex flex-wrap gap-2">
                 {allExampleImages.map((img, index) => (
                   <button
@@ -464,7 +472,7 @@ export function FieldExamplesDisplay({
                   >
                     <img
                       src={img.url}
-                      alt={img.caption || `Example ${index + 1}`}
+                      alt={img.caption || t("Example {n}", { n: index + 1 })}
                       className="h-16 w-auto max-w-[100px] object-cover"
                       onError={(e) => {
                         e.currentTarget.parentElement!.style.display = "none";

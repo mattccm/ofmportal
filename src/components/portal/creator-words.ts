@@ -7,6 +7,7 @@
  */
 import { fieldSummary, formatDay, type FieldSummary } from "@/components/title-wall";
 import type { CreatorFieldStateRow } from "@/lib/creator-field-states";
+import { translator, type Lang } from "@/lib/i18n";
 
 export const ACTIONABLE = new Set(["PENDING", "IN_PROGRESS", "NEEDS_REVISION"]);
 /** Submitted and waiting for review */
@@ -21,15 +22,15 @@ export function toStrip(rows: CreatorFieldStateRow[] | undefined): FieldSummary[
  * "1 of 3 approved · 1 not sent yet · 1 waiting for review · 1 needs changes · 2 to do",
  * the shared field vocabulary in the creator's words
  */
-export function creatorSummary(rows: CreatorFieldStateRow[] | undefined): string {
+export function creatorSummary(rows: CreatorFieldStateRow[] | undefined, lang: Lang = "en"): string {
   const list = rows || [];
-  if (list.length === 0) return "No fields listed";
-  return fieldSummary(toStrip(list), "creator");
+  if (list.length === 0) return translator(lang)("No fields listed");
+  return fieldSummary(toStrip(list), "creator", lang);
 }
 
 /** "Sent Mon 19 Oct", in the viewer's time zone */
-export function sentLine(createdAt: string | Date, tz?: string): string {
-  return `Sent ${formatDay(new Date(createdAt), tz)}`;
+export function sentLine(createdAt: string | Date, tz?: string, lang: Lang = "en"): string {
+  return translator(lang)("Sent {day}", { day: formatDay(new Date(createdAt), tz, lang) });
 }
 
 export interface NextStep {
@@ -49,16 +50,20 @@ export interface NextStep {
  */
 export function nextStep(
   rows: CreatorFieldStateRow[] | undefined,
-  feedback?: Record<string, { feedback?: string } | undefined> | null
+  feedback?: Record<string, { feedback?: string } | undefined> | null,
+  lang: Lang = "en"
 ): NextStep {
+  const t = translator(lang);
   const list = rows || [];
   const changes = list.filter((r) => r.state === "changes");
   if (changes.length > 0) {
     const f = changes[0];
-    const more = changes.length > 1 ? `, and ${changes.length - 1} more` : "";
     return {
-      sentence: `Next: a new take of ${f.name}${more}.`,
-      cta: "Upload a new take",
+      sentence:
+        changes.length > 1
+          ? t("Next: a new take of {field}, and {n} more.", { field: f.name, n: changes.length - 1 })
+          : t("Next: a new take of {field}.", { field: f.name }),
+      cta: t("Upload a new take"),
       fieldId: f.id,
       note: feedback?.[f.id]?.feedback || undefined,
     };
@@ -72,15 +77,17 @@ export function nextStep(
     const rest = toDo.length - 1;
     const sentence =
       rest === 0
-        ? `Next: ${f.name}, the last thing to do.`
-        : `Next: ${f.name}, then ${rest} more ${rest === 1 ? "field" : "fields"}.`;
+        ? t("Next: {field}, the last thing to do.", { field: f.name })
+        : rest === 1
+          ? t("Next: {field}, then 1 more field.", { field: f.name })
+          : t("Next: {field}, then {n} more fields.", { field: f.name, n: rest });
     // the button opens this one field, so it names it
-    const cta = f.kind === "text" ? `Write ${f.name.toLowerCase()}` : `Upload ${f.name.toLowerCase()}`;
+    const cta = t(f.kind === "text" ? "Write {field}" : "Upload {field}", { field: f.name.toLowerCase() });
     return { sentence, cta, fieldId: f.id };
   }
   return {
-    sentence: "Everything is in. Submit it when you're happy with it.",
-    cta: "Submit",
+    sentence: t("Everything is in. Submit it when you're happy with it."),
+    cta: t("Submit"),
   };
 }
 
@@ -92,3 +99,9 @@ export const STATUS_WORD: Record<string, string> = {
   SUBMITTED: "In review",
   UNDER_REVIEW: "In review",
 };
+
+/** STATUS_WORD in the creator's language */
+export function statusWord(status: string, lang: Lang = "en"): string | undefined {
+  const word = STATUS_WORD[status];
+  return word ? translator(lang)(word) : undefined;
+}

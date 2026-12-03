@@ -394,6 +394,10 @@ model Creator {
   // Preferences
   preferredContact ContactMethod @default(EMAIL)
   timezone         String        @default("America/New_York")
+  // Their portal, emails and texts: "en" | "es" (src/lib/i18n). null = not
+  // chosen yet: emails go in English and the portal saves their phone's
+  // language the first time they open it.
+  language         String?
   notes            String?
 
   // Content preferences

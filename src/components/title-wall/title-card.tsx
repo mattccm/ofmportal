@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { useLang } from "@/components/i18n/language-provider";
 import { Countdown } from "./countdown";
 import { FieldStrip } from "./field-strip";
 import { fieldSummary, type FieldSummary, type StateAudience } from "./types";
@@ -74,6 +75,7 @@ export function TitleCard({
   audience = "staff",
   className,
 }: TitleCardProps) {
+  const { lang } = useLang();
   const H = headingLevel;
   const done = !!completedAt;
   // set by length so the lettering always fits two lines
@@ -103,7 +105,7 @@ export function TitleCard({
               <Countdown due={due} now={now} completedAt={completedAt} />
             ) : null}
           </p>
-          <p className="tw-card-meta">{meta ?? fieldSummary(fields, audience)}</p>
+          <p className="tw-card-meta">{meta ?? fieldSummary(fields, audience, lang)}</p>
           {actions && <div className="tw-card-actions">{actions}</div>}
         </div>
       </div>

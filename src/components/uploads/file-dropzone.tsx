@@ -20,6 +20,8 @@ import {
   resolveMimeType,
   buildAcceptAttribute,
 } from "@/lib/file-utils";
+import { useT } from "@/components/i18n/language-provider";
+import type { T } from "@/lib/i18n";
 
 export interface FileDropzoneProps {
   onFilesSelected: (files: FileList | File[]) => void;
@@ -66,6 +68,19 @@ interface DragPreviewInfo {
   totalSize: number;
 }
 
+/** "Images, videos, and audio": what a drop area takes, as a whole phrase in the viewer's language */
+export function fileKindsPhrase(kinds: { images: boolean; videos: boolean; audio: boolean }, t: T): string {
+  const { images, videos, audio } = kinds;
+  if (images && videos && audio) return t("Images, videos, and audio");
+  if (images && videos) return t("Images and videos");
+  if (images && audio) return t("Images and audio");
+  if (videos && audio) return t("Videos and audio");
+  if (images) return t("Images");
+  if (videos) return t("Videos");
+  if (audio) return t("Audio");
+  return t("Files");
+}
+
 export function FileDropzone({
   onFilesSelected,
   disabled = false,
@@ -83,6 +98,7 @@ export function FileDropzone({
   dropTargetRef,
   dropHint,
 }: FileDropzoneProps) {
+  const t = useT();
   const [isDragging, setIsDragging] = useState(false);
   const [isFullPageDragging, setIsFullPageDragging] = useState(false);
   const [dragPreview, setDragPreview] = useState<DragPreviewInfo | null>(null);
@@ -92,15 +108,15 @@ export function FileDropzone({
   const fullPageCounterRef = useRef(0);
 
   // Determine which file types to show based on acceptedTypes
-  const showImages = acceptedTypes.some(t => t.startsWith("image") || t === "*/*");
-  const showVideos = acceptedTypes.some(t => t.startsWith("video") || t === "*/*");
+  const showImages = acceptedTypes.some(type => type.startsWith("image") || type === "*/*");
+  const showVideos = acceptedTypes.some(type => type.startsWith("video") || type === "*/*");
   // Photos have GPS stripped before upload (see stripImageLocation); videos can't be.
   const locationNote = showVideos
-    ? "Location data is removed from photos automatically. For videos, turn off location in your camera settings."
+    ? t("Location data is removed from photos automatically. For videos, turn off location in your camera settings.")
     : showImages
-      ? "Location data is removed from photos automatically."
+      ? t("Location data is removed from photos automatically.")
       : null;
-  const showAudio = acceptedTypes.some(t => t.startsWith("audio") || t === "*/*");
+  const showAudio = acceptedTypes.some(type => type.startsWith("audio") || type === "*/*");
 
   // Check if a file type matches the accepted types for this field
   const isFileTypeAccepted = useCallback((reportedType: string, fileName = ""): boolean => {
@@ -125,18 +141,6 @@ export function FileDropzone({
       return false;
     });
   }, [acceptedTypes]);
-
-  // Generate file type description text
-  const getFileTypeDescription = () => {
-    const types: string[] = [];
-    if (showImages) types.push("images");
-    if (showVideos) types.push("videos");
-    if (showAudio) types.push("audio");
-    if (types.length === 0) return "files";
-    if (types.length === 1) return types[0];
-    if (types.length === 2) return types.join(" and ");
-    return types.slice(0, -1).join(", ") + ", and " + types[types.length - 1];
-  };
 
   // Analyze files during drag to show preview
   const analyzeDataTransfer = useCallback(
@@ -430,9 +434,12 @@ export function FileDropzone({
     }
   }, [onFilesSelected, maxFileSize, isFileTypeAccepted]);
 
-  const typeWords = getFileTypeDescription();
-  const typeWordsCap = typeWords.charAt(0).toUpperCase() + typeWords.slice(1);
-  const sizeWords = showMaxFileSize && maxFileSize < MAX_FILE_SIZE ? ` up to ${formatFileSize(maxFileSize)} each` : "";
+  // "Images and videos up to 50 MB each"
+  const kinds = fileKindsPhrase({ images: showImages, videos: showVideos, audio: showAudio }, t);
+  const kindsLine =
+    showMaxFileSize && maxFileSize < MAX_FILE_SIZE
+      ? t("{kinds} up to {size} each", { kinds, size: formatFileSize(maxFileSize) })
+      : kinds;
   const dragOn = isDragging || dropTargetHighlight;
 
   const fileInput = (
@@ -468,17 +475,17 @@ export function FileDropzone({
           )}
         >
           <Upload className="mx-auto size-8 text-ink" aria-hidden="true" />
-          <h2 className="mt-3 text-xl font-bold text-ink">Drop to upload</h2>
+          <h2 className="mt-3 text-xl font-bold text-ink">{t("Drop to upload")}</h2>
           {dragPreview && (
             <p className="mt-2 text-sm text-ink-2 tabular-nums">
-              {dragPreview.validCount} of {dragPreview.fileCount} files can upload
+              {t("{valid} of {count} files can upload", { valid: dragPreview.validCount, count: dragPreview.fileCount })}
               {dragPreview.totalSize > 0 && ` · ${formatFileSize(dragPreview.totalSize)}`}
             </p>
           )}
           {dragPreview && dragPreview.invalidTypes.length > 0 && (
             <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-late">
               <AlertCircle className="size-4" aria-hidden="true" />
-              Not accepted here: {dragPreview.invalidTypes.join(", ")}
+              {t("Not accepted here: {types}", { types: dragPreview.invalidTypes.join(", ") })}
             </p>
           )}
         </div>
@@ -517,12 +524,12 @@ export function FileDropzone({
               disabled={disabled}
             >
               <Upload className="size-4" aria-hidden="true" />
-              {dragOn ? "Drop to upload" : buttonLabel || "Upload files"}
+              {dragOn ? t("Drop to upload") : buttonLabel || t("Upload files")}
             </Button>
             {dropHint && (
               <span className="hidden text-[14px] text-ink-2 md:pointer-fine:inline" aria-hidden="true">
                 {dragOn && dragPreview
-                  ? `${dragPreview.validCount} of ${dragPreview.fileCount} can upload here`
+                  ? t("{valid} of {count} can upload here", { valid: dragPreview.validCount, count: dragPreview.fileCount })
                   : dropHint}
               </span>
             )}
@@ -548,11 +555,8 @@ export function FileDropzone({
         >
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-ink">{dragOn ? "Drop to upload" : "Add more files"}</p>
-              <p className="truncate text-[13px] text-ink-2">
-                {typeWordsCap}
-                {sizeWords}
-              </p>
+              <p className="text-sm font-medium text-ink">{t(dragOn ? "Drop to upload" : "Add more files")}</p>
+              <p className="truncate text-[13px] text-ink-2">{kindsLine}</p>
             </div>
             {fileInput}
             {showPasteButton && (
@@ -563,8 +567,8 @@ export function FileDropzone({
                 className="size-11 md:size-9"
                 onClick={handlePasteFromClipboard}
                 disabled={disabled}
-                aria-label="Paste from clipboard"
-                title="Paste from clipboard"
+                aria-label={t("Paste from clipboard")}
+                title={t("Paste from clipboard")}
               >
                 <Clipboard className="size-4" />
               </Button>
@@ -576,7 +580,7 @@ export function FileDropzone({
               onClick={() => fileInputRef.current?.click()}
               disabled={disabled}
             >
-              Choose files
+              {t("Choose files")}
             </Button>
           </div>
           {location}
@@ -598,17 +602,20 @@ export function FileDropzone({
         onClick={() => !disabled && fileInputRef.current?.click()}
         {...dropHandlers}
       >
-        <h3 className="text-[17px] font-semibold text-ink">{dragOn ? "Drop to upload" : "Upload your files"}</h3>
+        <h3 className="text-[17px] font-semibold text-ink">{t(dragOn ? "Drop to upload" : "Upload your files")}</h3>
         <p className="mx-auto mt-1 max-w-sm text-sm text-ink-2">
           {dragOn && dragPreview ? (
             <>
-              {dragPreview.validCount} of {dragPreview.fileCount} files can upload
+              {t("{valid} of {count} files can upload", { valid: dragPreview.validCount, count: dragPreview.fileCount })}
               {dragPreview.invalidTypes.length > 0 && (
-                <span className="text-late"> (not accepted: {dragPreview.invalidTypes.join(", ")})</span>
+                <span className="text-late">
+                  {" "}
+                  {t("(not accepted: {types})", { types: dragPreview.invalidTypes.join(", ") })}
+                </span>
               )}
             </>
           ) : (
-            `${fullPageDrop ? "Drop files anywhere on the page" : "Drop files here"}, or choose them from your device. ${typeWordsCap}${sizeWords}.`
+            `${t(fullPageDrop ? "Drop files anywhere on the page, or choose them from your device." : "Drop files here, or choose them from your device.")} ${kindsLine}.`
           )}
         </p>
 
@@ -631,7 +638,7 @@ export function FileDropzone({
             className="h-11 px-6"
           >
             <Upload className="size-4" aria-hidden="true" />
-            Choose files
+            {t("Choose files")}
           </Button>
           {showPasteButton && (
             <Button
@@ -644,8 +651,8 @@ export function FileDropzone({
                 handlePasteFromClipboard();
               }}
               disabled={disabled}
-              aria-label="Paste from clipboard"
-              title="Paste from clipboard"
+              aria-label={t("Paste from clipboard")}
+              title={t("Paste from clipboard")}
             >
               <Clipboard className="size-4" />
             </Button>
@@ -653,7 +660,7 @@ export function FileDropzone({
         </div>
 
         {showMaxFileSize && maxFileSize < MAX_FILE_SIZE && (
-          <p className="mt-4 text-[13px] text-ink-2">Largest file: {formatFileSize(maxFileSize)}</p>
+          <p className="mt-4 text-[13px] text-ink-2">{t("Largest file: {size}", { size: formatFileSize(maxFileSize) })}</p>
         )}
         {location && <div className="mx-auto max-w-sm text-left">{location}</div>}
       </div>

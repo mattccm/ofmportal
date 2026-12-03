@@ -5,6 +5,7 @@ import * as Sentry from "@sentry/nextjs";
 import { Home, RefreshCw } from "lucide-react";
 import { ErrorShell } from "@/components/errors/error-shell";
 import { useBranding } from "@/components/providers/branding-provider";
+import { useLang } from "@/components/i18n/language-provider";
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -15,6 +16,7 @@ interface ErrorProps {
 // links to staff URLs) and prefers the agency's own support address.
 export default function CreatorError({ error, reset }: ErrorProps) {
   const { branding } = useBranding();
+  const { t } = useLang();
 
   useEffect(() => {
     console.error("Creator Error:", error);
@@ -23,12 +25,12 @@ export default function CreatorError({ error, reset }: ErrorProps) {
 
   return (
     <ErrorShell
-      title="Something went wrong"
-      message="This page couldn't be loaded. Please try again."
+      title={t("Something went wrong")}
+      message={t("This page couldn't be loaded. Please try again.")}
       digest={error.digest}
       supportEmail={branding.supportEmail}
-      primaryAction={{ label: "Try again", onClick: reset, icon: RefreshCw }}
-      secondaryAction={{ label: "Go to my dashboard", href: "/creator/dashboard", icon: Home }}
+      primaryAction={{ label: t("Try again"), onClick: reset, icon: RefreshCw }}
+      secondaryAction={{ label: t("Go to my dashboard"), href: "/creator/dashboard", icon: Home }}
     />
   );
 }

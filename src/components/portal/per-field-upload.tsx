@@ -23,6 +23,8 @@ import type { CreatorFieldState } from "@/lib/creator-field-states";
 import { FieldExamplesDisplay } from "@/components/portal/field-examples-display";
 import { FilePreviewModal, type PreviewFile } from "@/components/preview";
 import { DiscreetPreview, FieldCell, StateWord, formatDay, useViewerTimeZone } from "@/components/title-wall";
+import { rich, useLang, useT } from "@/components/i18n/language-provider";
+import type { T } from "@/lib/i18n";
 
 interface SectionComment {
   id: string;
@@ -117,25 +119,53 @@ function formatFileSize(bytes: number): string {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
 }
 
-function kindWords(accepted?: string[]) {
+/** What a field takes, as the creator reads it, each a whole phrase so it translates */
+function kindWords(accepted: string[] | undefined, t: T) {
   const a = accepted && accepted.length > 0 ? accepted : ["*/*"];
   const any = a.includes("*/*");
-  const img = any || a.some((t) => t.startsWith("image"));
-  const vid = any || a.some((t) => t.startsWith("video"));
-  if (img && vid) return { noun: "photos or videos", one: "file", add: "Add photos or videos" };
-  if (img) return { noun: "photos", one: "photo", add: "Add photos" };
-  if (vid) return { noun: "videos", one: "video", add: "Add videos" };
-  return { noun: "files", one: "file", add: "Add files" };
+  const img = any || a.some((type) => type.startsWith("image"));
+  const vid = any || a.some((type) => type.startsWith("video"));
+  if (img && vid)
+    return {
+      kind: t("Photos or videos"),
+      oneUploaded: t("1 file uploaded"),
+      add: t("Add photos or videos"),
+      addMore: t("Add more photos or videos"),
+      dropHint: t("or drop photos or videos on this field"),
+    };
+  if (img)
+    return {
+      kind: t("Photos"),
+      oneUploaded: t("1 photo uploaded"),
+      add: t("Add photos"),
+      addMore: t("Add more photos"),
+      dropHint: t("or drop photos on this field"),
+    };
+  if (vid)
+    return {
+      kind: t("Videos"),
+      oneUploaded: t("1 video uploaded"),
+      add: t("Add videos"),
+      addMore: t("Add more videos"),
+      dropHint: t("or drop videos on this field"),
+    };
+  return {
+    kind: t("Files"),
+    oneUploaded: t("1 file uploaded"),
+    add: t("Add files"),
+    addMore: t("Add more files"),
+    dropHint: t("or drop files on this field"),
+  };
 }
 
 /** "Photos · 20 asked for · up to 25" */
-function specLine(field: CreatorField) {
-  const k = kindWords(field.acceptedFileTypes);
-  const parts = [k.noun.charAt(0).toUpperCase() + k.noun.slice(1)];
-  if (field.quantity && field.quantity > 0) parts.push(`${field.quantity} asked for`);
-  else if (field.minFiles && field.minFiles > 1) parts.push(`at least ${field.minFiles}`);
-  if (field.maxFiles && field.maxFiles > 1) parts.push(`up to ${field.maxFiles}`);
-  if (field.enforceMaxFileSize && field.maxFileSize) parts.push(`${formatFileSize(field.maxFileSize)} each at most`);
+function specLine(field: CreatorField, t: T) {
+  const parts = [kindWords(field.acceptedFileTypes, t).kind];
+  if (field.quantity && field.quantity > 0) parts.push(t("{n} asked for", { n: field.quantity }));
+  else if (field.minFiles && field.minFiles > 1) parts.push(t("at least {n}", { n: field.minFiles }));
+  if (field.maxFiles && field.maxFiles > 1) parts.push(t("up to {n}", { n: field.maxFiles }));
+  if (field.enforceMaxFileSize && field.maxFileSize)
+    parts.push(t("{size} each at most", { size: formatFileSize(field.maxFileSize) }));
   return parts.join(" · ");
 }
 
@@ -157,6 +187,7 @@ function UploadTile({
   const approved = upload.status === "APPROVED";
   const name = upload.originalName;
   const [confirming, setConfirming] = React.useState(false);
+  const t = useT();
 
   return (
     <li className="min-w-0">
@@ -165,7 +196,7 @@ function UploadTile({
           src={upload.thumbnailUrl || null}
           label={name}
           kind={isVideo ? "video" : "photo"}
-          caption={isVideo ? "Video" : undefined}
+          caption={isVideo ? t("Video") : undefined}
           revealed={revealed ? true : undefined}
         />
       ) : (
@@ -193,10 +224,10 @@ function UploadTile({
               onDelete?.();
             }}
           >
-            Delete
+            {t("Delete")}
           </Button>
           <Button type="button" variant="ghost" size="sm" className="h-11 px-2 md:h-9" onClick={() => setConfirming(false)}>
-            Keep
+            {t("Keep")}
           </Button>
         </div>
       ) : (
@@ -207,7 +238,7 @@ function UploadTile({
               variant="ghost"
               size="icon"
               className="size-11 text-icon hover:text-ink md:size-9"
-              aria-label={`Open ${name}`}
+              aria-label={t("Open {name}", { name })}
               onClick={onOpen}
             >
               <Maximize2 className="size-4" />
@@ -219,7 +250,7 @@ function UploadTile({
               variant="ghost"
               size="icon"
               className="size-11 text-icon hover:text-late md:size-9"
-              aria-label={`Delete ${name}`}
+              aria-label={t("Delete {name}", { name })}
               onClick={() => setConfirming(true)}
             >
               <Trash2 className="size-4" />
@@ -243,13 +274,14 @@ function FieldHeader({
   unsent?: boolean;
   spec: string;
 }) {
+  const t = useT();
   return (
     <header className="flex items-start gap-3">
       <FieldCell state={state} name={field.label} audience="creator" unsent={unsent} className="mt-[5px]" />
       <div className="min-w-0 flex-1">
         <h3 className="text-[17px] font-semibold leading-[1.4] tracking-[-0.01em]">
           {field.label}
-          {!field.required && <span className="ml-2 text-[13px] font-normal text-ink-2">Optional</span>}
+          {!field.required && <span className="ml-2 text-[13px] font-normal text-ink-2">{t("Optional")}</span>}
         </h3>
         <p className="mt-0.5 text-[14px] leading-normal text-ink-2">{spec}</p>
       </div>
@@ -269,6 +301,7 @@ function FeedbackThread({
   const [sending, setSending] = React.useState(false);
   const id = React.useId();
   const tz = useViewerTimeZone();
+  const { t, lang } = useLang();
 
   const send = async () => {
     if (!onReply || !reply.trim()) return;
@@ -283,14 +316,14 @@ function FeedbackThread({
 
   return (
     <div className="mt-4 rounded-[var(--tw-r-ctl)] bg-well p-3">
-      <p className="text-[13px] font-medium text-ink-2">Notes about this field</p>
+      <p className="text-[13px] font-medium text-ink-2">{t("Notes about this field")}</p>
       <ol className="mt-2 space-y-2.5">
         {comments.map((c) => (
           <li key={c.id} className={cn("flex", !c.isAgency && "justify-end")}>
             <div className={cn("max-w-[85%] rounded-[10px] px-3 py-2", c.isAgency ? "bg-tile" : "bg-tile-hi")}>
               <p className="whitespace-pre-wrap break-words text-[15px] leading-normal">{c.content}</p>
               <p className="mt-0.5 text-[12px] text-ink-2">
-                {c.isAgency ? c.user?.name || "Your team" : "You"} · {formatDay(c.createdAt, tz)}
+                {c.isAgency ? c.user?.name || t("Your team") : t("You")} · {formatDay(c.createdAt, tz, lang)}
               </p>
             </div>
           </li>
@@ -299,19 +332,19 @@ function FeedbackThread({
       {onReply && (
         <div className="mt-3 flex items-end gap-2">
           <label htmlFor={id} className="sr-only">
-            Reply about this field
+            {t("Reply about this field")}
           </label>
           <Textarea
             id={id}
             rows={1}
-            placeholder="Write a reply"
+            placeholder={t("Write a reply")}
             value={reply}
             onChange={(e) => setReply(e.target.value)}
             className="min-h-11 resize-none"
           />
           <Button type="button" variant="outline" className="h-11 shrink-0" onClick={send} disabled={!reply.trim() || sending}>
             {sending ? <Loader2 className="animate-spin" /> : <Send />}
-            Reply
+            {t("Reply")}
           </Button>
         </div>
       )}
@@ -369,6 +402,7 @@ function FileFieldCard({
   onReply?: (content: string) => Promise<void>;
 }) {
   const tz = useViewerTimeZone();
+  const { t, lang } = useLang();
   const [submitting, setSubmitting] = React.useState(false);
   const [redacting, setRedacting] = React.useState(false);
   const [previewOpen, setPreviewOpen] = React.useState(false);
@@ -398,11 +432,10 @@ function FileFieldCard({
   const canDeleteUploads = canUpload && !isSubmitted && !isApproved;
   const canUploadMore = canUpload && !isSubmitted && !isApproved;
 
-  const words = kindWords(field.acceptedFileTypes);
+  const words = kindWords(field.acceptedFileTypes, t);
   const rejected = uploads.filter((u) => u.status === "REJECTED");
   const changesNote = submission?.status === "NEEDS_REVISION" ? submission.feedback : undefined;
-  const buttonLabel =
-    state === "changes" ? "Upload a new take" : uploadCount > 0 ? `Add more ${words.noun}` : words.add;
+  const buttonLabel = state === "changes" ? t("Upload a new take") : uploadCount > 0 ? words.addMore : words.add;
 
   const previewFiles: PreviewFile[] = uploads.map((u) => ({
     id: u.id,
@@ -470,7 +503,7 @@ function FileFieldCard({
       )}
       aria-label={field.label}
     >
-      <FieldHeader field={field} state={state} unsent={unsent ?? !isSubmitted} spec={specLine(field)} />
+      <FieldHeader field={field} state={state} unsent={unsent ?? !isSubmitted} spec={specLine(field, t)} />
 
       {field.helpText && <p className="mt-3 text-[15px] leading-normal">{field.helpText}</p>}
 
@@ -480,8 +513,13 @@ function FileFieldCard({
           {changesNote && <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-normal">{changesNote}</p>}
           {rejected.map((u) => (
             <p key={u.id} className="mt-1.5 whitespace-pre-wrap break-words text-[14px] leading-normal text-ink-2">
-              <span className="text-ink">{u.originalName}</span>
-              {u.createdAt ? `, sent ${formatDay(u.createdAt, tz)}` : ""}
+              {u.createdAt ? (
+                rich(t("{file}, sent {day}", { day: formatDay(u.createdAt, tz, lang) }), {
+                  file: <span className="text-ink">{u.originalName}</span>,
+                })
+              ) : (
+                <span className="text-ink">{u.originalName}</span>
+              )}
               {u.reviewNote ? `: ${u.reviewNote}` : ""}
             </p>
           ))}
@@ -505,7 +543,7 @@ function FileFieldCard({
           maxFiles={field.maxFiles}
           showMaxFileSize={!!field.enforceMaxFileSize}
           dropTargetRef={cardRef}
-          dropHint={`or drop ${words.noun} on this field`}
+          dropHint={words.dropHint}
         />
       )}
 
@@ -533,9 +571,9 @@ function FileFieldCard({
       {uploadCount > 0 && (
         <>
           <p className="mt-4 text-[14px] text-ink-2">
-            {uploadCount === 1 ? `1 ${words.one} uploaded` : `${uploadCount} files uploaded`}
+            {uploadCount === 1 ? words.oneUploaded : t("{n} files uploaded", { n: uploadCount })}
           </p>
-          <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-3 xl:grid-cols-4" aria-label={`${field.label}: uploaded files`}>
+          <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-3 xl:grid-cols-4" aria-label={t("{field}: uploaded files", { field: field.label })}>
             {visible.map((u) => (
               <UploadTile
                 key={u.id}
@@ -548,7 +586,7 @@ function FileFieldCard({
           </ul>
           {uploads.length > FIRST_FILES && (
             <Button type="button" variant="ghost" className="mt-2 h-11 px-2 md:h-9" onClick={() => setShowAll(!showAll)}>
-              {showAll ? "Show fewer" : `Show all ${uploads.length} files`}
+              {showAll ? t("Show fewer") : t("Show all {n} files", { n: uploads.length })}
             </Button>
           )}
         </>
@@ -565,11 +603,11 @@ function FileFieldCard({
               disabled={submitting || isUploading}
             >
               {submitting ? <Loader2 className="animate-spin" /> : <Send />}
-              Submit
+              {t("Submit")}
               <span className="sr-only"> {field.label}</span>
             </Button>
           )}
-          {isSubmitted && <p className="text-[14px] text-ink-2">Submitted for review.</p>}
+          {isSubmitted && <p className="text-[14px] text-ink-2">{t("Submitted for review.")}</p>}
           {onFieldRedact && canRedactField && (
             <Button
               type="button"
@@ -579,7 +617,7 @@ function FileFieldCard({
               disabled={redacting}
             >
               {redacting ? <Loader2 className="animate-spin" /> : <Undo2 />}
-              Take it back to change it
+              {t("Take it back to change it")}
             </Button>
           )}
         </div>
@@ -605,6 +643,7 @@ function TextFieldCard({
   canEdit: boolean;
   onSave?: (value: string) => Promise<void>;
 }) {
+  const t = useT();
   const saved = field.value ?? "";
   const [draft, setDraft] = React.useState(saved);
   const [saving, setSaving] = React.useState(false);
@@ -622,7 +661,8 @@ function TextFieldCard({
     try {
       await onSave(draft);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Your answer didn't save. Try again.");
+      // The server's words, in their language when we have them
+      setError(e instanceof Error ? t(e.message) : t("Your answer didn't save. Try again."));
     } finally {
       setSaving(false);
     }
@@ -630,11 +670,11 @@ function TextFieldCard({
 
   return (
     <article id={`field-${field.id}`} className="scroll-mt-20 rounded-[var(--tw-r-tile)] bg-tile p-4 lg:scroll-mt-6 lg:p-5" aria-label={field.label}>
-      <FieldHeader field={field} state={state} unsent={unsent} spec="Written answer" />
+      <FieldHeader field={field} state={state} unsent={unsent} spec={t("Written answer")} />
       {canEdit ? (
         <>
           <label htmlFor={id} className="mt-3 block text-[15px] leading-normal">
-            {field.helpText || `Write your ${name} here.`}
+            {field.helpText || t("Write your {name} here.", { name })}
           </label>
           <Textarea
             id={id}
@@ -648,14 +688,14 @@ function TextFieldCard({
           <div className="mt-3 flex items-center gap-3">
             <Button type="button" variant="outline" className="h-11 md:h-9" onClick={save} disabled={!dirty || saving}>
               {saving ? <Loader2 className="animate-spin" /> : <Check />}
-              Save {name}
+              {t("Save {name}", { name })}
             </Button>
-            {!dirty && saved.trim() && <span className="text-[14px] text-ink-2">Saved</span>}
+            {!dirty && saved.trim() && <span className="text-[14px] text-ink-2">{t("Saved")}</span>}
           </div>
         </>
       ) : (
         <p className="mt-3 whitespace-pre-wrap text-[15px] leading-normal">
-          {saved.trim() ? saved : <span className="text-ink-2">No answer written.</span>}
+          {saved.trim() ? saved : <span className="text-ink-2">{t("No answer written.")}</span>}
         </p>
       )}
     </article>
@@ -689,6 +729,7 @@ export function PerFieldUpload({
   comments = [],
   onReplyToField,
 }: PerFieldUploadProps) {
+  const t = useT();
   const fileFieldIds = new Set(fields.filter((f) => f.type === "file").map((f) => f.id));
   // Legacy uploads without a (known) field
   const unassignedUploads = uploads.filter((u) => !u.fieldId || !fileFieldIds.has(u.fieldId));
@@ -737,9 +778,9 @@ export function PerFieldUpload({
       )}
 
       {(unassignedUploads.length > 0 || unassignedQueue.length > 0) && (
-        <article className="rounded-[var(--tw-r-tile)] bg-tile p-4" aria-label="Other uploads">
-          <h3 className="text-[17px] font-semibold leading-[1.4] tracking-[-0.01em]">Other uploads</h3>
-          <p className="mt-0.5 text-[14px] text-ink-2">Files sent for this request without a field</p>
+        <article className="rounded-[var(--tw-r-tile)] bg-tile p-4" aria-label={t("Other uploads")}>
+          <h3 className="text-[17px] font-semibold leading-[1.4] tracking-[-0.01em]">{t("Other uploads")}</h3>
+          <p className="mt-0.5 text-[14px] text-ink-2">{t("Files sent for this request without a field")}</p>
           {unassignedQueue.length > 0 && (
             <UploadQueue
               className="mt-3"

@@ -31,6 +31,8 @@ import {
 import { cn } from "@/lib/utils";
 import { isRequestOverdue } from "@/lib/request-status";
 import { dayKeyOf } from "@/lib/due";
+import { useLang } from "@/components/i18n/language-provider";
+import { dateFnsLocale } from "@/lib/i18n/date-fns";
 
 // Approved, cancelled and archived requests never reach the creator
 type RequestStatus = "PENDING" | "IN_PROGRESS" | "SUBMITTED" | "UNDER_REVIEW" | "NEEDS_REVISION";
@@ -60,8 +62,14 @@ const DOT_CLASS: Record<FieldState, string> = {
   approved: "bg-approved",
 };
 
+/** "Monday 3 August" ("Lunes 3 de agosto"): Spanish starts the sentence with a capital */
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export default function CreatorCalendarPage() {
   const router = useRouter();
+  const { t, lang } = useLang();
+  const locale = dateFnsLocale(lang);
+  const longDay = (d: Date) => capital(format(d, lang === "es" ? "EEEE d 'de' MMMM" : "EEEE d MMMM", { locale }));
   const [loading, setLoading] = useState(true);
   const [requests, setRequests] = useState<Request[]>([]);
   const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -153,11 +161,11 @@ export default function CreatorCalendarPage() {
   /** One state per request, from the shared state vocabulary */
   const stateOf = (r: Request): FieldState => requestStatusState(r.status, isRequestOverdue(r)) ?? "waiting";
   const dotClass = (r: Request) => DOT_CLASS[stateOf(r)];
-  const stateWord = (r: Request) => stateShort(stateOf(r), "creator");
+  const stateWord = (r: Request) => t(stateShort(stateOf(r), "creator"));
 
   if (loading) {
     return (
-      <div className="px-4 pt-5 lg:px-6 lg:pt-10" role="status" aria-label="Loading your calendar">
+      <div className="px-4 pt-5 lg:px-6 lg:pt-10" role="status" aria-label={t("Loading your calendar")}>
         <Skeleton className="h-7 w-32" />
         <Skeleton className="mt-4 h-80 w-full" />
         <Skeleton className="mt-6 h-24 w-full" />
@@ -171,16 +179,17 @@ export default function CreatorCalendarPage() {
     .filter((r) => r.dueDate && !isRequestOverdue(r))
     .sort((a, b) => new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime())[0];
 
+  const nextDay = next ? formatDueOn(next.dueOn ?? next.dueDate, lang) : "";
   const lede =
     open.length === 0
-      ? "Nothing due. New deadlines appear here."
-      : [
-          late.length ? `${late.length} late` : null,
-          next ? `next due ${formatDueOn(next.dueOn ?? next.dueDate)}` : null,
-        ]
-          .filter(Boolean)
-          .join(", ")
-          .replace(/^./, (c) => c.toUpperCase()) + ".";
+      ? t("Nothing due. New deadlines appear here.")
+      : late.length && next
+        ? t("{n} late, next due {day}.", { n: late.length, day: nextDay })
+        : late.length
+          ? t("{n} late.", { n: late.length })
+          : next
+            ? t("Next due {day}.", { day: nextDay })
+            : ".";
 
   const renderRow = (request: Request) => {
     const ACT = request.status === "PENDING" || request.status === "IN_PROGRESS" || request.status === "NEEDS_REVISION";
@@ -215,7 +224,7 @@ export default function CreatorCalendarPage() {
 
   return (
     <div className="px-4 pt-5 lg:px-6 lg:pt-10">
-      <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.01em] lg:text-[26px]">Calendar</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.01em] lg:text-[26px]">{t("Calendar")}</h1>
       <p className="mt-1 text-[15px] leading-normal text-ink-2">{lede}</p>
 
       {/* From 1024px: the month on the left, the chosen day and the week ahead on the right */}
@@ -223,25 +232,25 @@ export default function CreatorCalendarPage() {
         <section aria-labelledby="month-h" className="mt-4 rounded-[var(--tw-r-tile)] bg-tile p-3 lg:mt-0 lg:p-4">
           <div className="flex items-center gap-1 px-1">
             <h2 id="month-h" className="flex-1 text-[17px] font-semibold" aria-live="polite">
-              {format(currentMonth, "MMMM yyyy")}
+              {capital(format(currentMonth, lang === "es" ? "MMMM 'de' yyyy" : "MMMM yyyy", { locale }))}
             </h2>
             <Button
               variant="ghost"
               size="icon"
               className="size-11 md:size-9"
-              aria-label="Previous month"
+              aria-label={t("Previous month")}
               onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
             >
               <ChevronLeft className="size-4" />
             </Button>
             <Button variant="ghost" className="h-11 px-3 md:h-9" onClick={() => setCurrentMonth(new Date())}>
-              Today
+              {t("Today")}
             </Button>
             <Button
               variant="ghost"
               size="icon"
               className="size-11 md:size-9"
-              aria-label="Next month"
+              aria-label={t("Next month")}
               onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
             >
               <ChevronRight className="size-4" />
@@ -249,9 +258,10 @@ export default function CreatorCalendarPage() {
           </div>
 
           <div className="mt-2 grid grid-cols-7" aria-hidden="true">
-            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-              <div key={day} className="py-1.5 text-center text-[13px] text-ink-2 lg:pl-2.5 lg:text-left">
-                {day}
+            {/* The first week's days: Sun ... Sat ("dom" ... "sáb") */}
+            {calendarDays.slice(0, 7).map((d) => (
+              <div key={d.getDay()} className="py-1.5 text-center text-[13px] text-ink-2 lg:pl-2.5 lg:text-left">
+                {format(d, "EEE", { locale })}
               </div>
             ))}
           </div>
@@ -270,7 +280,15 @@ export default function CreatorCalendarPage() {
                   type="button"
                   onClick={() => setSelectedDate(isSelected ? null : day)}
                   aria-pressed={isSelected}
-                  aria-label={`${format(day, "EEEE d MMMM")}${dayRequests.length ? `, ${dayRequests.length} due` : ""}${today ? ", today" : ""}`}
+                  aria-label={
+                    dayRequests.length
+                      ? today
+                        ? t("{day}, {n} due, today", { day: longDay(day), n: dayRequests.length })
+                        : t("{day}, {n} due", { day: longDay(day), n: dayRequests.length })
+                      : today
+                        ? t("{day}, today", { day: longDay(day) })
+                        : longDay(day)
+                  }
                   className={cn(
                     "relative flex min-h-11 flex-col items-center justify-start rounded-md pb-2 pt-1.5 text-[15px] tabular-nums transition-colors",
                     "lg:min-h-[92px] lg:items-stretch lg:px-1.5 lg:text-[14px]",
@@ -303,7 +321,7 @@ export default function CreatorCalendarPage() {
                           </span>
                         ))}
                         {dayRequests.length > 2 && (
-                          <span className="text-[12px] leading-tight text-ink-2">{dayRequests.length - 2} more</span>
+                          <span className="text-[12px] leading-tight text-ink-2">{t("{n} more", { n: dayRequests.length - 2 })}</span>
                         )}
                       </span>
                     </>
@@ -318,6 +336,7 @@ export default function CreatorCalendarPage() {
             kind="icons"
             audience="creator"
             states={["waiting", "overdue", "changes", "ready"]}
+            lang={lang}
           />
         </section>
 
@@ -325,10 +344,10 @@ export default function CreatorCalendarPage() {
           {selectedDate && (
             <section aria-labelledby="day-h" className="mt-6 lg:mt-0">
               <h2 id="day-h" className="mb-2 text-[17px] font-semibold">
-                {format(selectedDate, "EEEE d MMMM")}
+                {longDay(selectedDate)}
               </h2>
               {selectedDateRequests.length === 0 ? (
-                <p className="text-[15px] text-ink-2">Nothing due this day.</p>
+                <p className="text-[15px] text-ink-2">{t("Nothing due this day.")}</p>
               ) : (
                 <ul className="space-y-2">
                   {selectedDateRequests.map((r) => (
@@ -343,10 +362,10 @@ export default function CreatorCalendarPage() {
 
           <section aria-labelledby="soon-h" className="mt-6 lg:mt-0">
             <h2 id="soon-h" className="mb-2 text-[17px] font-semibold">
-              Due in the next 7 days
+              {t("Due in the next 7 days")}
             </h2>
             {late.length + upcomingRequests.length === 0 ? (
-              <p className="text-[15px] leading-normal text-ink-2">Nothing due this week.</p>
+              <p className="text-[15px] leading-normal text-ink-2">{t("Nothing due this week.")}</p>
             ) : (
               <ul className="space-y-2">
                 {[...late, ...upcomingRequests.filter((r) => !late.includes(r))].slice(0, 8).map((r) => (

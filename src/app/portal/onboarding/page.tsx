@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { BRAND } from "@/lib/brand";
+import { useLang } from "@/components/i18n/language-provider";
 
 // TYPES
 
@@ -143,6 +144,7 @@ interface WelcomeStepProps {
 }
 
 function WelcomeStep({ agencyInfo, creatorName }: WelcomeStepProps) {
+  const { t } = useLang();
   return (
     <div className="text-center py-4 space-y-6">
       {/* Agency Logo */}
@@ -170,20 +172,21 @@ function WelcomeStep({ agencyInfo, creatorName }: WelcomeStepProps) {
       {/* Welcome message */}
       <div className="space-y-2">
         <h2 className="text-xl md:text-2xl font-bold text-foreground">
-          Welcome to {agencyInfo.name}
+          {t("Welcome to {name}", { name: agencyInfo.name })}
         </h2>
         <p className="text-muted-foreground text-base max-w-md mx-auto">
-          Hi {creatorName}! We&apos;re excited to have you on board. Let&apos;s take a few
-          minutes to set up your creator portal.
+          {creatorName
+            ? t("Hi {name}! We're excited to have you on board. Let's take a few minutes to set up your creator portal.", { name: creatorName })
+            : t("Hi Creator! We're excited to have you on board. Let's take a few minutes to set up your creator portal.")}
         </p>
       </div>
 
       {/* What to expect */}
       <div className="grid gap-3 text-left max-w-sm mx-auto pt-4">
         {[
-          { icon: User, text: "Set up your profile" },
-          { icon: Globe, text: "Choose your timezone" },
-          { icon: Play, text: "Quick portal tutorial" },
+          { icon: User, text: t("Set up your profile") },
+          { icon: Globe, text: t("Choose your timezone") },
+          { icon: Play, text: t("Quick portal tutorial") },
         ].map((item, index) => (
           <div
             key={index}
@@ -209,12 +212,13 @@ interface ProfileStepProps {
 }
 
 function ProfileStep({ profile, onProfileChange, creatorEmail }: ProfileStepProps) {
+  const { t } = useLang();
   const handleAvatarUpload = useCallback(
     async (base64: string) => {
       onProfileChange({ avatar: base64 });
-      toast.success("Photo uploaded");
+      toast.success(t("Photo uploaded"));
     },
-    [onProfileChange]
+    [onProfileChange, t]
   );
 
   const handleAvatarRemove = useCallback(async () => {
@@ -237,36 +241,36 @@ function ProfileStep({ profile, onProfileChange, creatorEmail }: ProfileStepProp
       {/* Name field */}
       <div className="space-y-2">
         <Label htmlFor="name" className="text-sm font-medium">
-          Display Name
+          {t("Display Name")}
         </Label>
         <Input
           id="name"
           value={profile.name}
           onChange={(e) => onProfileChange({ name: e.target.value })}
-          placeholder="Your name"
+          placeholder={t("Your name")}
           className="h-12"
         />
         <p className="text-xs text-muted-foreground">
-          This is how you&apos;ll appear to the agency team.
+          {t("This is how you'll appear to the agency team.")}
         </p>
       </div>
 
       {/* Bio field */}
       <div className="space-y-2">
         <Label htmlFor="bio" className="text-sm font-medium">
-          Short Bio{" "}
-          <span className="text-muted-foreground font-normal">(optional)</span>
+          {t("Short Bio")}{" "}
+          <span className="text-muted-foreground font-normal">{t("(optional)")}</span>
         </Label>
         <Textarea
           id="bio"
           value={profile.bio}
           onChange={(e) => onProfileChange({ bio: e.target.value })}
-          placeholder="Tell the team a little about yourself..."
+          placeholder={t("Tell the team a little about yourself...")}
           className="min-h-[100px] resize-none"
           maxLength={200}
         />
         <div className="flex justify-between text-xs text-muted-foreground">
-          <span>Brief description about you</span>
+          <span>{t("Brief description about you")}</span>
           <span>{profile.bio.length}/200</span>
         </div>
       </div>
@@ -274,8 +278,8 @@ function ProfileStep({ profile, onProfileChange, creatorEmail }: ProfileStepProp
       {/* Phone field */}
       <div className="space-y-2">
         <Label htmlFor="phone" className="text-sm font-medium">
-          Phone Number{" "}
-          <span className="text-muted-foreground font-normal">(optional)</span>
+          {t("Phone Number")}{" "}
+          <span className="text-muted-foreground font-normal">{t("(optional)")}</span>
         </Label>
         <Input
           id="phone"
@@ -286,7 +290,7 @@ function ProfileStep({ profile, onProfileChange, creatorEmail }: ProfileStepProp
           className="h-12"
         />
         <p className="text-xs text-muted-foreground">
-          Include your country code. Needed if you want texts from your team.
+          {t("Include your country code. Needed if you want texts from your team.")}
         </p>
       </div>
     </div>
@@ -301,6 +305,7 @@ interface TimezoneStepProps {
 }
 
 function TimezoneStep({ timezone, onTimezoneChange }: TimezoneStepProps) {
+  const { t, locale } = useLang();
   // Try to detect user's timezone
   const [detectedTimezone] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
@@ -317,7 +322,7 @@ function TimezoneStep({ timezone, onTimezoneChange }: TimezoneStepProps) {
     }
   }, [timezone, detectedTimezone, onTimezoneChange]);
 
-  const currentTime = new Date().toLocaleTimeString("en-US", {
+  const currentTime = new Date().toLocaleTimeString(locale, {
     timeZone: timezone || undefined,
     hour: "numeric",
     minute: "2-digit",
@@ -333,10 +338,10 @@ function TimezoneStep({ timezone, onTimezoneChange }: TimezoneStepProps) {
             <Globe className="mt-0.5 size-5 shrink-0 text-icon" aria-hidden="true" />
             <div>
               <p className="text-sm font-medium text-foreground">
-                We detected your timezone
+                {t("We detected your timezone")}
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Based on your browser settings: {detectedTimezone}
+                {t("Based on your browser settings: {zone}", { zone: detectedTimezone })}
               </p>
             </div>
           </div>
@@ -345,10 +350,10 @@ function TimezoneStep({ timezone, onTimezoneChange }: TimezoneStepProps) {
 
       {/* Timezone selector */}
       <div className="space-y-2">
-        <Label className="text-sm font-medium">Your time zone</Label>
+        <Label className="text-sm font-medium">{t("Your time zone")}</Label>
         <Select value={timezone} onValueChange={onTimezoneChange}>
-          <SelectTrigger aria-label="Your time zone" className="h-12">
-            <SelectValue placeholder="Choose your time zone" />
+          <SelectTrigger aria-label={t("Your time zone")} className="h-12">
+            <SelectValue placeholder={t("Choose your time zone")} />
           </SelectTrigger>
           <SelectContent>
             {TIMEZONES.map((tz) => (
@@ -362,7 +367,7 @@ function TimezoneStep({ timezone, onTimezoneChange }: TimezoneStepProps) {
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
-          Due dates and notifications will be shown in your local time.
+          {t("Due dates and notifications will be shown in your local time.")}
         </p>
       </div>
 
@@ -371,7 +376,7 @@ function TimezoneStep({ timezone, onTimezoneChange }: TimezoneStepProps) {
         <div className="rounded-[var(--tw-r-ctl)] bg-well p-4 text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
             <Clock className="w-4 h-4 text-muted-foreground" />
-            <span className="text-sm text-muted-foreground">Current time</span>
+            <span className="text-sm text-muted-foreground">{t("Current time")}</span>
           </div>
           <p className="text-2xl font-bold tabular-nums text-ink">{currentTime}</p>
         </div>
@@ -388,6 +393,7 @@ interface TutorialStepProps {
 }
 
 function TutorialStep({ onStartTutorial, onSkipTutorial }: TutorialStepProps) {
+  const { t } = useLang();
   return (
     <div className="space-y-6 text-center py-4">
       {/* Tutorial illustration */}
@@ -399,20 +405,19 @@ function TutorialStep({ onStartTutorial, onSkipTutorial }: TutorialStepProps) {
 
       {/* Description */}
       <div className="space-y-2 max-w-md mx-auto">
-        <h3 className="text-lg font-semibold">Ready to explore?</h3>
+        <h3 className="text-lg font-semibold">{t("Ready to explore?")}</h3>
         <p className="text-muted-foreground text-sm">
-          Take a quick interactive tour to learn how to navigate your creator portal
-          and make the most of its features.
+          {t("Take a quick interactive tour to learn how to navigate your creator portal and make the most of its features.")}
         </p>
       </div>
 
       {/* Feature previews */}
       <div className="grid grid-cols-2 gap-3 max-w-sm mx-auto pt-2">
         {[
-          { icon: Upload, text: "Upload content" },
-          { icon: FileText, text: "View requests" },
-          { icon: MessageCircle, text: "Communicate" },
-          { icon: Settings, text: "Manage settings" },
+          { icon: Upload, text: t("Upload content") },
+          { icon: FileText, text: t("View requests") },
+          { icon: MessageCircle, text: t("Communicate") },
+          { icon: Settings, text: t("Manage settings") },
         ].map((item, index) => (
           <div
             key={index}
@@ -431,14 +436,14 @@ function TutorialStep({ onStartTutorial, onSkipTutorial }: TutorialStepProps) {
           className="w-full sm:w-auto min-w-[160px] h-11 touch-manipulation"
         >
           <Play className="w-4 h-4 mr-2" />
-          Start the tour
+          {t("Start the tour")}
         </Button>
         <Button
           variant="ghost"
           onClick={onSkipTutorial}
           className="w-full sm:w-auto text-muted-foreground h-11 touch-manipulation"
         >
-          Skip for now
+          {t("Skip for now")}
           <ChevronRight className="w-4 h-4 ml-1" />
         </Button>
       </div>
@@ -450,6 +455,7 @@ function TutorialStep({ onStartTutorial, onSkipTutorial }: TutorialStepProps) {
 
 export default function CreatorOnboardingPage() {
   const router = useRouter();
+  const { t } = useLang();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [creatorId, setCreatorId] = useState<string | null>(null);
@@ -554,15 +560,15 @@ export default function CreatorOnboardingPage() {
       localStorage.setItem("creatorName", profile.name);
       localStorage.setItem("creatorTimezone", profile.timezone);
 
-      toast.success("Welcome aboard! Your portal is ready.");
+      toast.success(t("Welcome aboard! Your portal is ready."));
       router.push("/creator/dashboard");
     } catch (error) {
       console.error("Error saving profile:", error);
-      toast.error("Your profile didn't save. Check your connection and try again.");
+      toast.error(t("Your profile didn't save. Check your connection and try again."));
     } finally {
       setIsSaving(false);
     }
-  }, [creatorId, profile, router, persistOnboardingComplete]);
+  }, [creatorId, profile, router, persistOnboardingComplete, t]);
 
   // Handle skip onboarding
   const handleSkip = useCallback(async () => {
@@ -570,13 +576,13 @@ export default function CreatorOnboardingPage() {
 
     try {
       await persistOnboardingComplete(false);
-      toast.success("You can always update your settings later.");
+      toast.success(t("You can always update your settings later."));
       router.push("/creator/dashboard");
     } catch (error) {
       console.error("Error skipping onboarding:", error);
-      toast.error("Something went wrong. Please try again.");
+      toast.error(t("Something went wrong. Please try again."));
     }
-  }, [creatorId, router, persistOnboardingComplete]);
+  }, [creatorId, router, persistOnboardingComplete, t]);
 
   // Handle tutorial completion
   // The tutorial overlay navigates straight to the dashboard, so the wizard's
@@ -591,13 +597,13 @@ export default function CreatorOnboardingPage() {
       localStorage.setItem("creatorName", profile.name);
       localStorage.setItem("creatorTimezone", profile.timezone);
       localStorage.setItem("creatorTutorialComplete", "true");
-      toast.success("Great job! You're all set to start.");
+      toast.success(t("Great job! You're all set to start."));
       router.push("/creator/dashboard");
     } catch (error) {
       console.error("Error completing onboarding:", error);
-      toast.error("Something went wrong. Please try again.");
+      toast.error(t("Something went wrong. Please try again."));
     }
-  }, [creatorId, profile, router, persistOnboardingComplete]);
+  }, [creatorId, profile, router, persistOnboardingComplete, t]);
 
   // Handle tutorial skip
   const handleTutorialSkip = useCallback(async () => {
@@ -608,58 +614,55 @@ export default function CreatorOnboardingPage() {
       await persistOnboardingComplete(true);
       localStorage.setItem("creatorName", profile.name);
       localStorage.setItem("creatorTimezone", profile.timezone);
-      toast.success("You can restart the tutorial anytime from settings.");
+      toast.success(t("You can restart the tutorial anytime from settings."));
       router.push("/creator/dashboard");
     } catch (error) {
       console.error("Error completing onboarding:", error);
-      toast.error("Something went wrong. Please try again.");
+      toast.error(t("Something went wrong. Please try again."));
     }
-  }, [creatorId, profile, router, persistOnboardingComplete]);
+  }, [creatorId, profile, router, persistOnboardingComplete, t]);
 
   // Tutorial steps (shown after onboarding wizard)
   const tutorialSteps: TutorialStep[] = [
     {
       id: "dashboard",
       target: "[data-tutorial='dashboard']",
-      title: "Your Dashboard",
-      content:
-        "This is your home base. Here you'll see an overview of your pending requests, recent activity, and quick stats.",
+      title: t("Your Dashboard"),
+      content: t(
+        "This is your home base. Here you'll see an overview of your pending requests, recent activity, and quick stats."
+      ),
       position: "bottom",
       spotlight: true,
     },
     {
       id: "requests",
       target: "[data-tutorial='requests']",
-      title: "Content Requests",
-      content:
-        "View all your content requests here. You can filter by status, due date, and more.",
+      title: t("Content Requests"),
+      content: t("View all your content requests here. You can filter by status, due date, and more."),
       position: "bottom",
       spotlight: true,
     },
     {
       id: "upload",
       target: "[data-tutorial='upload']",
-      title: "Upload Content",
-      content:
-        "Click here to upload files for a request. You can drag and drop multiple files at once.",
+      title: t("Upload Content"),
+      content: t("Click here to upload files for a request. You can drag and drop multiple files at once."),
       position: "bottom",
       spotlight: true,
     },
     {
       id: "messages",
       target: "[data-tutorial='messages']",
-      title: "Messages",
-      content:
-        "Communicate with your agency team here. Ask questions, get feedback, and collaborate on content.",
+      title: t("Messages"),
+      content: t("Communicate with your agency team here. Ask questions, get feedback, and collaborate on content."),
       position: "left",
       spotlight: true,
     },
     {
       id: "settings",
       target: "[data-tutorial='settings']",
-      title: "Settings",
-      content:
-        "Update your profile, notification preferences, and other account settings anytime.",
+      title: t("Settings"),
+      content: t("Update your profile, notification preferences, and other account settings anytime."),
       position: "bottom-right",
       spotlight: true,
     },
@@ -669,17 +672,17 @@ export default function CreatorOnboardingPage() {
   const onboardingSteps: OnboardingStep[] = [
     {
       id: "welcome",
-      title: "Welcome",
-      description: "Let's get you started",
+      title: t("Welcome"),
+      description: t("Let's get you started"),
       icon: <Sparkles className="w-5 h-5" />,
       content: (
-        <WelcomeStep agencyInfo={agencyInfo} creatorName={profile.name || "Creator"} />
+        <WelcomeStep agencyInfo={agencyInfo} creatorName={profile.name} />
       ),
     },
     {
       id: "profile",
-      title: "Profile",
-      description: "Tell us about yourself",
+      title: t("Profile"),
+      description: t("Tell us about yourself"),
       icon: <User className="w-5 h-5" />,
       content: (
         <ProfileStep
@@ -690,7 +693,7 @@ export default function CreatorOnboardingPage() {
       ),
       validationFn: () => {
         if (!profile.name.trim()) {
-          toast.error("Add the name CCM should call you.");
+          toast.error(t("Add the name CCM should call you."));
           return false;
         }
         return true;
@@ -698,8 +701,8 @@ export default function CreatorOnboardingPage() {
     },
     {
       id: "timezone",
-      title: "Timezone",
-      description: "Set your local time",
+      title: t("Timezone"),
+      description: t("Set your local time"),
       icon: <Globe className="w-5 h-5" />,
       content: (
         <TimezoneStep
@@ -709,7 +712,7 @@ export default function CreatorOnboardingPage() {
       ),
       validationFn: () => {
         if (!profile.timezone) {
-          toast.error("Choose your time zone to continue.");
+          toast.error(t("Choose your time zone to continue."));
           return false;
         }
         return true;
@@ -717,8 +720,8 @@ export default function CreatorOnboardingPage() {
     },
     {
       id: "tutorial",
-      title: "Quick tour",
-      description: "Learn the basics",
+      title: t("Quick tour"),
+      description: t("Learn the basics"),
       icon: <Play className="w-5 h-5" />,
       content: (
         <TutorialStep
@@ -730,8 +733,8 @@ export default function CreatorOnboardingPage() {
     },
     {
       id: "complete",
-      title: "Complete",
-      description: "You're all set!",
+      title: t("Complete"),
+      description: t("You're all set!"),
       icon: <CheckCircle2 className="w-5 h-5" />,
       content: (
         <div className="text-center py-8 space-y-6">
@@ -741,10 +744,9 @@ export default function CreatorOnboardingPage() {
             </div>
           </div>
           <div className="space-y-2">
-            <h3 className="text-xl font-semibold">You&apos;re all set!</h3>
+            <h3 className="text-xl font-semibold">{t("You're all set!")}</h3>
             <p className="text-muted-foreground text-sm max-w-sm mx-auto">
-              Your profile is ready. You can now view your content requests
-              and start uploading.
+              {t("Your profile is ready. You can now view your content requests and start uploading.")}
             </p>
           </div>
         </div>
@@ -758,7 +760,7 @@ export default function CreatorOnboardingPage() {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center space-y-4">
           <Loader2 className="mx-auto size-8 animate-spin text-icon motion-reduce:animate-none" aria-hidden="true" />
-          <p className="text-muted-foreground">Loading...</p>
+          <p className="text-muted-foreground">{t("Loading...")}</p>
         </div>
       </div>
     );
@@ -770,8 +772,8 @@ export default function CreatorOnboardingPage() {
       <div className="relative z-10 w-full max-w-2xl mx-auto">
         <OnboardingWizard
           steps={onboardingSteps}
-          title={`Welcome to ${agencyInfo.name}`}
-          subtitle="A few quick steps, then you'll see your requests."
+          title={t("Welcome to {name}", { name: agencyInfo.name })}
+          subtitle={t("A few quick steps, then you'll see your requests.")}
           agencyName={agencyInfo.name}
           onComplete={handleComplete}
           onSkip={handleSkip}
@@ -798,7 +800,7 @@ export default function CreatorOnboardingPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgb(8_9_11/0.74)]" role="status">
           <div className="flex items-center gap-4 rounded-[10px] bg-raised p-6 shadow-lg">
             <Loader2 className="size-6 animate-spin text-icon motion-reduce:animate-none" aria-hidden="true" />
-            <span className="font-medium">Saving your profile...</span>
+            <span className="font-medium">{t("Saving your profile...")}</span>
           </div>
         </div>
       )}

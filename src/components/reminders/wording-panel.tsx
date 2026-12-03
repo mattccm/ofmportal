@@ -14,7 +14,7 @@ import { withBrandPrefix } from "@/lib/reminder-copy";
 import {
   COPY_KEYS,
   COPY_MESSAGES,
-  DEFAULT_COPY,
+  DEFAULT_COPY_BY_LANG,
   composeSms,
   copyProblems,
   copyWarnings,
@@ -22,9 +22,14 @@ import {
   sampleValues,
   smsSegments,
   type AgencyCopy,
+  type AgencyCopyByLang,
   type CopyField,
   type CopyKey,
 } from "@/lib/message-copy";
+import { LANGS, type Lang } from "@/lib/i18n";
+
+/** Which wording is being edited: creators get the one in their language */
+const LANG_LABEL: Record<Lang, string> = { en: "English", es: "Spanish" };
 import { cn } from "@/lib/utils";
 
 const FIELD_LABEL: Record<CopyField, string> = {
@@ -42,9 +47,15 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * plain text with fill-ins; the layout stays fixed. The preview renders the
  * real email (src/lib/creator-emails.ts) with sample values.
  */
-export function WordingPanel({ initial, branding, canEdit }: { initial: AgencyCopy; branding: EmailBranding; canEdit: boolean }) {
-  const [saved, setSaved] = React.useState(initial);
-  const [draft, setDraft] = React.useState(initial);
+export function WordingPanel({ initial, branding, canEdit }: { initial: AgencyCopyByLang; branding: EmailBranding; canEdit: boolean }) {
+  const [lang, setLangState] = React.useState<Lang>("en");
+  const [savedAll, setSavedAll] = React.useState(initial);
+  const [draftAll, setDraftAll] = React.useState(initial);
+  const saved = savedAll[lang];
+  const draft = draftAll[lang];
+  const setSaved = (copy: AgencyCopy) => setSavedAll((s) => ({ ...s, [lang]: copy }));
+  const setDraft = (next: AgencyCopy | ((d: AgencyCopy) => AgencyCopy)) =>
+    setDraftAll((all) => ({ ...all, [lang]: typeof next === "function" ? next(all[lang]) : next }));
   const [key, setKey] = React.useState<CopyKey>("invite");
   const [view, setView] = React.useState<"email" | "text">("email");
   const [saving, setSaving] = React.useState(false);
@@ -58,11 +69,12 @@ export function WordingPanel({ initial, branding, canEdit }: { initial: AgencyCo
   const warnings = copyWarnings(key, copy);
   const allProblems = COPY_KEYS.flatMap((k) => copyProblems(k, draft[k]).map((p) => ({ ...p, key: k })));
   const dirty = !same(saved, draft);
-  const edited = COPY_KEYS.filter((k) => isEdited(saved[k], k)).length;
+  const otherDirty = LANGS.filter((l) => l !== lang && !same(savedAll[l], draftAll[l]));
+  const edited = COPY_KEYS.filter((k) => isEdited(saved[k], k, lang)).length;
 
   const deferred = React.useDeferredValue(copy);
-  const email = React.useMemo(() => composeSample(key, deferred, branding), [key, deferred, branding]);
-  const sms = withBrandPrefix(composeSms(deferred, sampleValues(key)));
+  const email = React.useMemo(() => composeSample(key, deferred, branding, { lang }), [key, deferred, branding, lang]);
+  const sms = withBrandPrefix(composeSms(deferred, sampleValues(key, 3, lang), lang));
   const seg = smsSegments(sms);
 
   const set = (field: CopyField, value: string) => setDraft((d) => ({ ...d, [key]: { ...d[key], [field]: value } }));
@@ -87,7 +99,7 @@ export function WordingPanel({ initial, branding, canEdit }: { initial: AgencyCo
       const res = await fetch("/api/settings/message-copy", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ copy: draft }),
+        body: JSON.stringify({ copy: draft, lang }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Couldn't save the wording");
@@ -107,7 +119,7 @@ export function WordingPanel({ initial, branding, canEdit }: { initial: AgencyCo
       const res = await fetch("/api/settings/message-copy", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key, copy }),
+        body: JSON.stringify({ key, copy, lang }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "The test email didn't send");
@@ -178,10 +190,24 @@ export function WordingPanel({ initial, branding, canEdit }: { initial: AgencyCo
 
   return (
     <div className="space-y-6 pb-6">
-      <p className="max-w-[72ch] text-[15px] leading-normal text-ink">
-        What each email and text says. The layout stays the same; the words are yours.{" "}
-        {edited === 0 ? "Every message uses the standard wording." : `${edited} of ${COPY_KEYS.length} messages use your own wording.`}
-      </p>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <p className="max-w-[72ch] text-[15px] leading-normal text-ink">
+          What each email and text says. The layout stays the same; the words are yours. Each creator gets the wording in
+          their portal&rsquo;s language; this is the {LANG_LABEL[lang]} wording.{" "}
+          {edited === 0 ? "Every message uses the standard wording." : `${edited} of ${COPY_KEYS.length} messages use your own wording.`}
+        </p>
+        <div className="flex items-center gap-3">
+          {otherDirty.length > 0 && (
+            <span className="text-[13px] text-ink-2">{otherDirty.map((l) => LANG_LABEL[l]).join(", ")} changed, not saved</span>
+          )}
+          <Segmented
+            label="Wording language"
+            value={lang}
+            options={LANGS.map((l) => ({ id: l, label: LANG_LABEL[l] }))}
+            onChange={setLangState}
+          />
+        </div>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <nav aria-label="Messages" className="self-start overflow-hidden rounded-[10px] bg-tile">
@@ -202,7 +228,7 @@ export function WordingPanel({ initial, branding, canEdit }: { initial: AgencyCo
                   >
                     <span className="text-sm font-semibold text-ink">{COPY_MESSAGES[k].label}</span>
                     <span className={cn("text-[13px]", broken ? "text-late" : "text-ink-2")}>
-                      {broken ? "Needs a fix" : unsaved ? "Changed, not saved" : isEdited(saved[k], k) ? "Your wording" : "Standard wording"}
+                      {broken ? "Needs a fix" : unsaved ? "Changed, not saved" : isEdited(saved[k], k, lang) ? "Your wording" : "Standard wording"}
                     </span>
                   </button>
                 </li>
@@ -285,8 +311,8 @@ export function WordingPanel({ initial, branding, canEdit }: { initial: AgencyCo
 
           {canEdit ? (
             <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-5">
-              {isEdited(copy, key) && (
-                <Button type="button" variant="ghost" onClick={() => setDraft((d) => ({ ...d, [key]: DEFAULT_COPY[key] }))} disabled={saving}>
+              {isEdited(copy, key, lang) && (
+                <Button type="button" variant="ghost" onClick={() => setDraft((d) => ({ ...d, [key]: DEFAULT_COPY_BY_LANG[lang][key] }))} disabled={saving}>
                   Use the standard wording
                 </Button>
               )}

@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useLang } from "@/components/i18n/language-provider";
 
 // TYPES
 
@@ -41,6 +42,7 @@ export function TutorialOverlay({
   storageKey,
   className,
 }: TutorialOverlayProps) {
+  const { t } = useLang();
   const [currentStep, setCurrentStep] = useState(0);
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
@@ -93,7 +95,7 @@ export function TutorialOverlay({
       <div className="absolute inset-0 flex items-center justify-center p-4">
         <Card className="relative w-full max-w-md animate-fade-in">
           {/* Close button */}
-          <button aria-label="Skip tutorial"
+          <button aria-label={t("Skip tutorial")}
             onClick={handleSkip}
             className="absolute top-2 right-2 p-1 rounded-full hover:bg-muted transition-colors"
           >
@@ -123,7 +125,7 @@ export function TutorialOverlay({
             {/* Don't show again checkbox */}
             {showDontShowAgain && (
               <div className="flex items-center justify-center gap-2">
-                <Checkbox aria-label="Don't show this again"
+                <Checkbox aria-label={t("Don't show this again")}
                   id="dontShowAgain"
                   checked={dontShowAgain}
                   onCheckedChange={(checked) =>
@@ -134,7 +136,7 @@ export function TutorialOverlay({
                   htmlFor="dontShowAgain"
                   className="text-sm text-muted-foreground cursor-pointer"
                 >
-                  Don&apos;t show this again
+                  {t("Don't show this again")}
                 </Label>
               </div>
             )}
@@ -145,17 +147,17 @@ export function TutorialOverlay({
                 {!isFirstStep && (
                   <Button variant="ghost" size="sm" onClick={handlePrev}>
                     <ChevronLeft className="h-4 w-4 mr-1" />
-                    Back
+                    {t("Back")}
                   </Button>
                 )}
               </div>
 
               <div className="flex items-center gap-2">
                 <Button variant="ghost" size="sm" onClick={handleSkip}>
-                  Skip
+                  {t("Skip")}
                 </Button>
                 <Button size="sm" onClick={handleNext}>
-                  {isLastStep ? "Done" : "Next"}
+                  {isLastStep ? t("Done") : t("Next")}
                   {!isLastStep && <ChevronRight className="h-4 w-4 ml-1" />}
                 </Button>
               </div>

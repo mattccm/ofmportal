@@ -1,8 +1,9 @@
 import { getAppUrl } from "./app-url";
 import { randomUUID } from "crypto";
 import { reminderUrgencyText, smsFirstName, withBrandPrefix } from "./reminder-copy";
-import { composeSms, type CopyKey, type CopyValues } from "./message-copy";
-import { loadMessageCopy, lookedUpFillIns } from "./message-copy-server";
+import { composeSms, gsmFriendly, type CopyKey, type CopyValues } from "./message-copy";
+import { creatorLangFor, loadMessageCopy, lookedUpFillIns } from "./message-copy-server";
+import { translate, type Lang } from "./i18n";
 import { toE164 } from "./phone";
 import { INVITE_CODE_LENGTH } from "./invites";
 
@@ -275,12 +276,18 @@ async function sendWithTwilio(to: string, message: string): Promise<SendSmsResul
 // text). `requestTitle` is still accepted for caller
 // compatibility but intentionally unused. sendSms adds the "CCM: " prefix.
 
-/** The agency's wording for a text, filled in (sendSms adds the "CCM: " prefix and shortens links) */
-async function worded(key: CopyKey, values: CopyValues): Promise<string> {
-  const copy = await loadMessageCopy();
+/**
+ * The agency's wording for a text, in the creator's language (found from
+ * their phone number), filled in. sendSms adds the "CCM: " prefix and
+ * shortens links.
+ */
+async function worded(key: CopyKey, to: string, values: (lang: Lang) => CopyValues): Promise<string> {
+  const lang = await creatorLangFor({ phone: to });
+  const copy = await loadMessageCopy(undefined, { lang });
+  const filled = values(lang);
   // Template, priority, items and who looks after them: looked up only when the text uses them
-  const extra = await lookedUpFillIns(copy[key], { link: values.link });
-  return composeSms(copy[key], { ...values, ...extra });
+  const extra = await lookedUpFillIns(copy[key], { link: filled.link, lang });
+  return composeSms(copy[key], { ...filled, ...extra }, lang);
 }
 
 export async function sendCreatorInviteSms({
@@ -292,7 +299,7 @@ export async function sendCreatorInviteSms({
   creatorName: string;
   inviteLink: string;
 }) {
-  const message = await worded("invite", { firstName: smsFirstName(creatorName), fullName: creatorName, link: inviteLink });
+  const message = await worded("invite", to, () => ({ firstName: smsFirstName(creatorName), fullName: creatorName, link: inviteLink }));
   return sendSms({ to, message });
 }
 
@@ -306,7 +313,7 @@ export async function sendContentRequestSms({
   requestTitle?: string;
   portalLink: string;
 }) {
-  const message = await worded("request.new", { firstName: smsFirstName(creatorName), fullName: creatorName, requestCount: "1", link: portalLink });
+  const message = await worded("request.new", to, () => ({ firstName: smsFirstName(creatorName), fullName: creatorName, requestCount: "1", link: portalLink }));
   return sendSms({ to, message });
 }
 
@@ -325,14 +332,14 @@ export async function sendReminderSms({
   isTest?: boolean;
 }) {
   const key = daysUntilDue < 0 ? "reminder.overdue" : daysUntilDue === 0 ? "reminder.dueToday" : "reminder.before";
-  const message = await worded(key, {
+  const message = await worded(key, to, (lang) => ({
     firstName: smsFirstName(creatorName),
     fullName: creatorName,
-    due: reminderUrgencyText(daysUntilDue),
+    due: reminderUrgencyText(daysUntilDue, lang),
     daysLeft: String(Math.max(0, daysUntilDue)),
     daysOverdue: String(Math.max(0, -daysUntilDue)),
     link: portalLink,
-  });
+  }));
   return sendSms({ to, message: isTest ? `[TEST] ${message}` : message });
 }
 
@@ -344,7 +351,7 @@ export async function sendContentApprovedSms({
   creatorName: string;
   requestTitle?: string;
 }) {
-  const message = await worded("request.approved", { firstName: smsFirstName(creatorName), fullName: creatorName });
+  const message = await worded("request.approved", to, () => ({ firstName: smsFirstName(creatorName), fullName: creatorName }));
   return sendSms({ to, message });
 }
 
@@ -358,7 +365,7 @@ export async function sendRevisionRequestSms({
   requestTitle?: string;
   portalLink?: string;
 }) {
-  const message = await worded("request.changes", { firstName: smsFirstName(creatorName), fullName: creatorName, link: portalLink ?? `${getAppUrl()}/creator/requests` });
+  const message = await worded("request.changes", to, () => ({ firstName: smsFirstName(creatorName), fullName: creatorName, link: portalLink ?? `${getAppUrl()}/creator/requests` }));
   return sendSms({ to, message });
 }
 
@@ -373,7 +380,10 @@ export async function sendBatchedReminderSms({
   requestCount: number;
   portalLink: string;
 }) {
-  const message = `Hi ${smsFirstName(creatorName)}, you have ${requestCount} content requests pending. View all: ${portalLink}`;
+  const lang = await creatorLangFor({ phone: to });
+  const message = gsmFriendly(
+    translate(lang, "Hi {name}, you have {n} content requests pending. View all: {link}", { name: smsFirstName(creatorName), n: requestCount, link: portalLink })
+  );
   return sendSms({ to, message });
 }
 

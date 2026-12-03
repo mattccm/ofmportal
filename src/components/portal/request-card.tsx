@@ -20,6 +20,9 @@ import {
 } from "lucide-react";
 import { format, formatDistanceToNow, isPast, differenceInDays } from "date-fns";
 import { cn } from "@/lib/utils";
+import { useLang } from "@/components/i18n/language-provider";
+import { dateFnsLocale } from "@/lib/i18n/date-fns";
+import type { Lang, T } from "@/lib/i18n";
 
 export type RequestStatus =
   | "PENDING"
@@ -86,8 +89,29 @@ const statusConfig: Record<
   },
 };
 
-function getDueDateInfo(dueDate: string | null | undefined) {
+/** A status's label in the creator's language */
+function statusLabel(status: RequestStatus, t: T): string {
+  switch (status) {
+    case "PENDING":
+      return t("Pending");
+    case "IN_PROGRESS":
+      return t("In Progress");
+    case "SUBMITTED":
+      return t("Submitted");
+    case "UNDER_REVIEW":
+      return t("Under Review");
+    case "NEEDS_REVISION":
+      return t("Needs Revision");
+    case "APPROVED":
+      return t("Approved");
+    default:
+      return status;
+  }
+}
+
+function getDueDateInfo(dueDate: string | null | undefined, lang: Lang = "en") {
   if (!dueDate) return null;
+  const locale = dateFnsLocale(lang);
 
   const date = new Date(dueDate);
   const now = new Date();
@@ -112,8 +136,8 @@ function getDueDateInfo(dueDate: string | null | undefined) {
   }
 
   return {
-    formatted: format(date, "MMM d, yyyy"),
-    relative: formatDistanceToNow(date, { addSuffix: true }),
+    formatted: format(date, lang === "es" ? "d MMM yyyy" : "MMM d, yyyy", { locale }),
+    relative: formatDistanceToNow(date, { addSuffix: true, locale }),
     isOverdue,
     daysUntil,
     urgencyColor,
@@ -134,8 +158,9 @@ export function RequestCard({
   createdAt,
   className,
 }: RequestCardProps) {
+  const { t, lang } = useLang();
   const statusInfo = statusConfig[status];
-  const dueDateInfo = getDueDateInfo(dueDate);
+  const dueDateInfo = getDueDateInfo(dueDate, lang);
   const uploadProgress = totalRequired
     ? Math.min(100, (uploadCount / totalRequired) * 100)
     : null;
@@ -189,7 +214,7 @@ export function RequestCard({
               )}
             >
               {statusInfo.icon}
-              {statusInfo.label}
+              {statusLabel(status, t)}
             </Badge>
           </div>
         </CardHeader>
@@ -199,12 +224,12 @@ export function RequestCard({
           {uploadProgress !== null && isActionable && (
             <div className="mb-4">
               <div className="flex items-center justify-between text-sm mb-1.5">
-                <span className="text-muted-foreground">Upload Progress</span>
+                <span className="text-muted-foreground">{t("Upload Progress")}</span>
                 <span className="font-medium">
                   {uploadCount}/{totalRequired}
                 </span>
               </div>
-              <Progress aria-label="Upload progress" value={uploadProgress}>
+              <Progress aria-label={t("Upload progress")} value={uploadProgress}>
                 <ProgressTrack className="h-2">
                   <ProgressIndicator
                     className={cn(
@@ -231,11 +256,11 @@ export function RequestCard({
                 <Calendar className={cn("h-3.5 w-3.5", dueDateInfo.urgencyColor)} />
                 <span className={cn("font-medium", dueDateInfo.urgencyColor)}>
                   {dueDateInfo.isOverdue ? (
-                    <>Overdue</>
+                    <>{t("Overdue")}</>
                   ) : dueDateInfo.daysUntil <= 1 ? (
-                    <>Due tomorrow</>
+                    <>{t("Due tomorrow")}</>
                   ) : dueDateInfo.daysUntil <= 7 ? (
-                    <>Due {dueDateInfo.relative}</>
+                    <>{t("Due {when}", { when: dueDateInfo.relative })}</>
                   ) : (
                     <>{dueDateInfo.formatted}</>
                   )}
@@ -246,9 +271,7 @@ export function RequestCard({
             {/* Upload count */}
             <div className="flex items-center gap-1.5 text-muted-foreground">
               <Upload className="h-3.5 w-3.5" />
-              <span>
-                {uploadCount} file{uploadCount !== 1 ? "s" : ""}
-              </span>
+              <span>{uploadCount === 1 ? t("1 file") : t("{n} files", { n: uploadCount })}</span>
             </div>
 
             {/* Comment count */}
@@ -262,7 +285,7 @@ export function RequestCard({
             {/* Created time */}
             <div className="flex items-center gap-1.5 text-muted-foreground ml-auto">
               <span className="text-xs">
-                {formatDistanceToNow(new Date(createdAt), { addSuffix: true })}
+                {formatDistanceToNow(new Date(createdAt), { addSuffix: true, locale: dateFnsLocale(lang) })}
               </span>
             </div>
           </div>
@@ -270,7 +293,7 @@ export function RequestCard({
           {/* Action hint on hover */}
           {isActionable && (
             <div className="flex items-center gap-1 text-sm font-medium text-primary mt-4 opacity-0 group-hover:opacity-100 transition-opacity">
-              <span>Upload content</span>
+              <span>{t("Upload content")}</span>
               <ArrowRight className="h-4 w-4" />
             </div>
           )}
@@ -292,8 +315,8 @@ export function RequestCardCompact({
   RequestCardProps,
   "description" | "createdAt" | "commentCount" | "urgency" | "className"
 > & { createdAt?: string }) {
-  const statusInfo = statusConfig[status];
-  const dueDateInfo = getDueDateInfo(dueDate);
+  const { t, lang } = useLang();
+  const dueDateInfo = getDueDateInfo(dueDate, lang);
 
   return (
     <Link href={`/creator/requests/${id}`}>
@@ -314,8 +337,8 @@ export function RequestCardCompact({
             {title}
           </p>
           <p className="text-xs text-muted-foreground">
-            {statusInfo.label}
-            {dueDateInfo && ` - Due ${dueDateInfo.relative}`}
+            {statusLabel(status, t)}
+            {dueDateInfo && ` - ${t("Due {when}", { when: dueDateInfo.relative })}`}
           </p>
         </div>
         <div className="flex items-center gap-2 text-muted-foreground">

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { BRAND } from "@/lib/brand";
+import { rich, useLang, useT } from "@/components/i18n/language-provider";
 
 type Proxy = {
   host: string;
@@ -34,7 +35,6 @@ const CSS = `
 .cv-hero-in{position:relative;z-index:1;max-width:560px;margin:0 auto}
 .cv-logo{filter:brightness(0) invert(1);opacity:.96}
 .cv-kicker{margin:14px 0 0;font-family:var(--cv-fhead);font-weight:700;font-size:26px;line-height:1.08;letter-spacing:-.01em;color:#fff}
-.cv-grad{color:inherit}
 .cv-hero-sub{margin:7px 0 0;color:var(--tw-ink-2);font-size:13.5px;max-width:34rem}
 .cv-hero-prog{margin-top:16px;display:flex;align-items:center;gap:11px}
 .cv-hero-prog .track{flex:1;height:7px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
@@ -111,25 +111,24 @@ function Field({
   value: string;
   onCopy: (v: string, el: HTMLButtonElement) => void;
 }) {
+  const t = useT();
   return (
     <div className="cv-frow">
       <span className="cv-flabel">{label}</span>
       <span className="cv-fval">{value}</span>
       <button className="cv-copy" type="button" onClick={(e) => onCopy(value, e.currentTarget)}>
-        Copy
+        {t("Copy")}
       </button>
     </div>
   );
 }
 
-function Hero({ lead, accent, sub, children }: { lead: string; accent: string; sub: string; children?: ReactNode }) {
+function Hero({ title, sub, children }: { title: string; sub: string; children?: ReactNode }) {
   return (
     <div className="cv-hero">
       <div className="cv-hero-in">
         <Image className="cv-logo" src={BRAND.logoPath} alt={BRAND.name} width={38} height={38} priority />
-        <h1 className="cv-kicker">
-          {lead} <span className="cv-grad">{accent}</span>
-        </h1>
+        <h1 className="cv-kicker">{title}</h1>
         <p className="cv-hero-sub">{sub}</p>
         {children}
       </div>
@@ -138,9 +137,11 @@ function Hero({ lead, accent, sub, children }: { lead: string; accent: string; s
 }
 
 export default function CreatorVerifyPage() {
+  const { t } = useLang();
   const [locked, setLocked] = useState(true);
   const [pw, setPw] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // English as written here; shown through t() so the picker switches it too
   const [error, setError] = useState("");
   const [proxy, setProxy] = useState<Proxy | null>(null);
   const [done, setDone] = useState<Record<string, boolean>>({});
@@ -163,11 +164,11 @@ export default function CreatorVerifyPage() {
   const copy = useCallback(
     (text: string, el?: HTMLButtonElement) => {
       const ok = () => {
-        flash("Copied");
+        flash(t("Copied"));
         if (el) {
           const original = el.textContent;
           el.classList.add("ok");
-          el.textContent = "Copied";
+          el.textContent = t("Copied");
           window.setTimeout(() => {
             el.classList.remove("ok");
             el.textContent = original;
@@ -180,7 +181,7 @@ export default function CreatorVerifyPage() {
         ok();
       }
     },
-    [flash],
+    [flash, t],
   );
 
   const unlock = useCallback(async () => {
@@ -226,14 +227,17 @@ export default function CreatorVerifyPage() {
     return (
       <div className="cv-root">
         <style dangerouslySetInnerHTML={{ __html: CSS }} />
-        <Hero lead="Creator" accent="Verification" sub="Enter the access password Matt gave you to open your setup guide." />
+        <Hero
+          title={t("Creator Verification")}
+          sub={t("Enter the access password Matt gave you to open your setup guide.")}
+        />
         <div className="cv-gate">
           <div className="cv-card">
             <div className="cv-lock" aria-hidden>
               &#128274;
             </div>
-            <h2>Enter your password</h2>
-            <p>This keeps your setup details private.</p>
+            <h2>{t("Enter your password")}</h2>
+            <p>{t("This keeps your setup details private.")}</p>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -246,16 +250,16 @@ export default function CreatorVerifyPage() {
                 type="password"
                 inputMode="text"
                 autoComplete="off"
-                placeholder="Access password"
+                placeholder={t("Access password")}
                 value={pw}
                 onChange={(e) => setPw(e.target.value)}
                 autoFocus
               />
               <button className="cv-btn" type="submit" disabled={submitting || !pw}>
-                {submitting ? "Checking…" : "Unlock guide"}
+                {t(submitting ? "Checking…" : "Unlock guide")}
               </button>
             </form>
-            <div className="cv-err">{error}</div>
+            <div className="cv-err">{error && t(error)}</div>
           </div>
         </div>
         <div className={`cv-toast${toast ? " show" : ""}`}>{toast}</div>
@@ -270,11 +274,17 @@ export default function CreatorVerifyPage() {
       <span>{label}</span>
     </label>
   );
+  const allow = <b>{t("Allow")}</b>;
+  const safari = <b>Safari</b>;
+  const on = <b>{t("ON")}</b>;
 
   return (
     <div className="cv-root">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <Hero lead="Selfie" accent="Verification" sub="Set up the proxy, then do your selfie check. About 10 minutes.">
+      <Hero
+        title={t("Selfie Verification")}
+        sub={t("Set up the proxy, then do your selfie check. About 10 minutes.")}
+      >
         <div className="cv-hero-prog">
           <div className="track">
             <i style={{ width: `${pct}%` }} />
@@ -287,194 +297,236 @@ export default function CreatorVerifyPage() {
 
       <div className="cv-wrap">
         <div className="cv-meta">
-          <span className="cv-pill">~10 minutes</span>
-          <span className="cv-pill">Just a quick selfie</span>
-          <span className="cv-pill">Good lighting</span>
-          <span className="cv-pill">Keep the proxy ON the whole time</span>
+          <span className="cv-pill">{t("~10 minutes")}</span>
+          <span className="cv-pill">{t("Just a quick selfie")}</span>
+          <span className="cv-pill">{t("Good lighting")}</span>
+          <span className="cv-pill">{t("Keep the proxy ON the whole time")}</span>
         </div>
 
         <ol className="cv-steps">
           <li className={`cv-step${done.s1 ? " done" : ""}`}>
             <div className="cv-shead">
               <div className="cv-num">1</div>
-              <h3 className="cv-stitle">Install the proxy app</h3>
+              <h3 className="cv-stitle">{t("Install the proxy app")}</h3>
             </div>
             <div className="cv-sbody">
               <p>
-                On the iPhone, open the <b>App Store</b> and install <b>{p.app}</b> (free). It lets the phone use a proxy.
+                {rich(t("On the iPhone, open the {store} and install {app} (free). It lets the phone use a proxy."), {
+                  store: <b>App Store</b>,
+                  app: <b>{p.app}</b>,
+                })}
               </p>
             </div>
-            {step("s1", "Installed")}
+            {step("s1", t("Installed"))}
           </li>
 
           <li className={`cv-step${done.s2 ? " done" : ""}`}>
             <div className="cv-shead">
               <div className="cv-num">2</div>
-              <h3 className="cv-stitle">Add the proxy</h3>
+              <h3 className="cv-stitle">{t("Add the proxy")}</h3>
             </div>
             <div className="cv-sbody">
               <p>
-                Open {p.app} and add a new proxy. Choose type <b>SOCKS5</b>, turn <b>authentication on</b>, and enter the details
-                below. Tap Copy and paste each one.
+                {rich(
+                  t(
+                    "Open {app} and add a new proxy. Choose type {socks}, turn {auth}, and enter the details below. Tap Copy and paste each one.",
+                    { app: p.app }
+                  ),
+                  { socks: <b>SOCKS5</b>, auth: <b>{t("authentication on")}</b> }
+                )}
               </p>
               <div className="cv-fields">
                 <div className="cv-frow">
-                  <span className="cv-flabel">Type</span>
+                  <span className="cv-flabel">{t("Type")}</span>
                   <span className="cv-fval">SOCKS5</span>
                 </div>
-                <Field label="Server" value={p.host} onCopy={copy} />
-                <Field label="Port" value={p.port} onCopy={copy} />
-                <Field label="Username" value={p.username} onCopy={copy} />
-                <Field label="Password" value={p.password} onCopy={copy} />
+                <Field label={t("Server")} value={p.host} onCopy={copy} />
+                <Field label={t("Port")} value={p.port} onCopy={copy} />
+                <Field label={t("Username")} value={p.username} onCopy={copy} />
+                <Field label={t("Password")} value={p.password} onCopy={copy} />
               </div>
               <p style={{ marginTop: 11 }}>
-                Give it any name you like, then <b>Save</b>.
+                {rich(t("Give it any name you like, then {save}."), { save: <b>{t("Save")}</b> })}
               </p>
             </div>
-            {step("s2", "Proxy added")}
+            {step("s2", t("Proxy added"))}
           </li>
 
           <li className={`cv-step${done.s3 ? " done" : ""}`}>
             <div className="cv-shead">
               <div className="cv-num">3</div>
-              <h3 className="cv-stitle">Turn it on</h3>
+              <h3 className="cv-stitle">{t("Turn it on")}</h3>
             </div>
             <div className="cv-sbody">
               <p>
-                Select the proxy you just added and tap the <b>connect toggle</b> so it turns on.
+                {rich(t("Select the proxy you just added and tap the {toggle} so it turns on."), {
+                  toggle: <b>{t("connect toggle")}</b>,
+                })}
               </p>
               <p>
-                The first time, iPhone asks to <b>Add VPN Configuration</b>. Tap <b>Allow</b> and confirm with Face ID or your
-                passcode.
+                {rich(
+                  t("The first time, iPhone asks to {add}. Tap {allow} and confirm with Face ID or your passcode."),
+                  { add: <b>{t("Add VPN Configuration")}</b>, allow }
+                )}
               </p>
               <div className="cv-note good">
                 <span className="ic">&#10003;</span>
                 <span>
-                  You&rsquo;ll see a small <b>VPN</b> badge at the top of the screen. That means it&rsquo;s on.
+                  {rich(t("You’ll see a small {vpn} badge at the top of the screen. That means it’s on."), {
+                    vpn: <b>VPN</b>,
+                  })}
                 </span>
               </div>
             </div>
-            {step("s3", "Connected (VPN badge showing)")}
+            {step("s3", t("Connected (VPN badge showing)"))}
           </li>
 
           <li className={`cv-step${done.s4 ? " done" : ""}`}>
             <div className="cv-shead">
               <div className="cv-num">4</div>
-              <h3 className="cv-stitle">Check it&rsquo;s working</h3>
+              <h3 className="cv-stitle">{t("Check it’s working")}</h3>
             </div>
             <div className="cv-sbody">
               <p>
-                Open <b>Safari</b> and go to <b>api.ipify.org</b>. It should show this exact number:
+                {rich(t("Open {safari} and go to {site}. It should show this exact number:"), {
+                  safari,
+                  site: <b>api.ipify.org</b>,
+                })}
               </p>
               <div className="cv-expect">
                 <div>
-                  <small>You should see</small>
-                  <span className="ip">{p.expectIp || "the IP Matt gave you"}</span>
+                  <small>{t("You should see")}</small>
+                  <span className="ip">{p.expectIp || t("the IP Matt gave you")}</span>
                 </div>
               </div>
               <div className="cv-note">
                 <span className="ic">!</span>
-                <span>If it shows a different number, the proxy isn&rsquo;t on. Go back to step 3 and connect, then check again.</span>
+                <span>
+                  {t("If it shows a different number, the proxy isn’t on. Go back to step 3 and connect, then check again.")}
+                </span>
               </div>
             </div>
-            {step("s4", "Shows the right IP")}
+            {step("s4", t("Shows the right IP"))}
           </li>
 
           <li className={`cv-step${done.s5 ? " done" : ""}`}>
             <div className="cv-shead">
               <div className="cv-num">5</div>
-              <h3 className="cv-stitle">Get the verification link from Matt</h3>
+              <h3 className="cv-stitle">{t("Get the verification link from Matt")}</h3>
             </div>
             <div className="cv-sbody">
               <p>
-                <b>Ask Matt for the verification link.</b> These links refresh within about <b>10 minutes</b>, so message him once the
-                proxy is on and you&rsquo;re ready.
+                {rich(
+                  t("{ask} These links refresh within about {time}, so message him once the proxy is on and you’re ready."),
+                  { ask: <b>{t("Ask Matt for the verification link.")}</b>, time: <b>{t("10 minutes")}</b> }
+                )}
               </p>
               <div className="cv-note">
                 <span className="ic">!</span>
                 <span>
-                  Make sure you&rsquo;re <b>both online at the same time</b> so he can send a fresh link and you can open it right away
-                  before it expires.
+                  {rich(
+                    t("Make sure you’re {both} so he can send a fresh link and you can open it right away before it expires."),
+                    { both: <b>{t("both online at the same time")}</b> }
+                  )}
                 </span>
               </div>
               <p style={{ marginTop: 11 }}>
-                Open the link he sends in <b>Safari</b>, with the proxy still <b>ON</b>.
+                {rich(t("Open the link he sends in {safari}, with the proxy still {on}."), { safari, on })}
               </p>
             </div>
-            {step("s5", "Opened Matt's link in Safari")}
+            {step("s5", t("Opened Matt's link in Safari"))}
           </li>
 
           <li className={`cv-step${done.s6 ? " done" : ""}`}>
             <div className="cv-shead">
               <div className="cv-num">6</div>
-              <h3 className="cv-stitle">Allow the camera</h3>
+              <h3 className="cv-stitle">{t("Allow the camera")}</h3>
             </div>
             <div className="cv-sbody">
               <p>
-                When Safari asks to use the <b>camera</b>, tap <b>Allow</b>. The page needs it for your selfie.
+                {rich(t("When Safari asks to use the {camera}, tap {allow}. The page needs it for your selfie."), {
+                  camera: <b>{t("camera")}</b>,
+                  allow,
+                })}
               </p>
               <div className="cv-note">
                 <span className="ic">!</span>
                 <span>
-                  Tapped Don&rsquo;t Allow by accident? Go to <b>Settings &rsaquo; Safari &rsaquo; Camera &rsaquo; Allow</b>, then reopen
-                  the link.
+                  {rich(t("Tapped Don’t Allow by accident? Go to {path}, then reopen the link."), {
+                    path: <b>{t("Settings › Safari › Camera › Allow")}</b>,
+                  })}
                 </span>
               </div>
             </div>
-            {step("s6", "Camera allowed")}
+            {step("s6", t("Camera allowed"))}
           </li>
 
           <li className={`cv-step${done.s7 ? " done" : ""}`}>
             <div className="cv-shead">
               <div className="cv-num">7</div>
-              <h3 className="cv-stitle">Take the selfie</h3>
+              <h3 className="cv-stitle">{t("Take the selfie")}</h3>
             </div>
             <div className="cv-sbody">
               <p>
-                It&rsquo;s a quick <b>selfie check</b> only. Center your face in the frame and follow the on-screen prompts (look
-                straight at the camera, and move your head or blink if it asks).
+                {rich(
+                  t(
+                    "It’s a quick {check} only. Center your face in the frame and follow the on-screen prompts (look straight at the camera, and move your head or blink if it asks)."
+                  ),
+                  { check: <b>{t("selfie check")}</b> }
+                )}
               </p>
               <div className="cv-note good">
                 <span className="ic">&#10003;</span>
                 <span>
-                  For the cleanest pass: bright, even light on your face; no hat, mask, or glasses glare; plain background; hold the
-                  phone steady at eye level.
+                  {t(
+                    "For the cleanest pass: bright, even light on your face; no hat, mask, or glasses glare; plain background; hold the phone steady at eye level."
+                  )}
                 </span>
               </div>
             </div>
-            {step("s7", "Selfie submitted")}
+            {step("s7", t("Selfie submitted"))}
           </li>
 
           <li className={`cv-step${done.s8 ? " done" : ""}`}>
             <div className="cv-shead">
               <div className="cv-num">8</div>
-              <h3 className="cv-stitle">Finish</h3>
+              <h3 className="cv-stitle">{t("Finish")}</h3>
             </div>
             <div className="cv-sbody">
               <p>
-                Wait for the page to say <b>submitted</b> or <b>complete</b>. Keep the proxy <b>ON</b> until you see that.
+                {rich(t("Wait for the page to say {submitted} or {complete}. Keep the proxy {on} until you see that."), {
+                  submitted: <b>{t("submitted")}</b>,
+                  complete: <b>{t("complete")}</b>,
+                  on,
+                })}
               </p>
               <p>
-                Once it&rsquo;s confirmed, you can open {p.app} and <b>toggle it off</b>. Done.
+                {rich(t("Once it’s confirmed, you can open {app} and {off}. Done.", { app: p.app }), {
+                  off: <b>{t("toggle it off")}</b>,
+                })}
               </p>
             </div>
-            {step("s8", "Confirmation received")}
+            {step("s8", t("Confirmation received"))}
           </li>
         </ol>
 
         <details className="cv-ts">
-          <summary>Something not working?</summary>
+          <summary>{t("Something not working?")}</summary>
           <div>
-            <h4>The page won&rsquo;t load or says verification failed</h4>
-            <p>Check the proxy is on (VPN badge showing) and step 4 shows the right IP. Fully close Safari, reopen the link, and try again in a minute.</p>
-            <h4>Stay on one connection</h4>
-            <p>Don&rsquo;t switch between Wi-Fi and mobile data during the process. Pick one and keep it the whole time.</p>
-            <h4>Camera is black or blocked</h4>
-            <p>Settings &rsaquo; Safari &rsaquo; Camera &rsaquo; Allow. Also close other apps that might be using the camera.</p>
+            <h4>{t("The page won’t load or says verification failed")}</h4>
+            <p>
+              {t(
+                "Check the proxy is on (VPN badge showing) and step 4 shows the right IP. Fully close Safari, reopen the link, and try again in a minute."
+              )}
+            </p>
+            <h4>{t("Stay on one connection")}</h4>
+            <p>{t("Don’t switch between Wi-Fi and mobile data during the process. Pick one and keep it the whole time.")}</p>
+            <h4>{t("Camera is black or blocked")}</h4>
+            <p>{t("Settings › Safari › Camera › Allow. Also close other apps that might be using the camera.")}</p>
           </div>
         </details>
 
-        <div className="cv-foot">Keep this page and password private.</div>
+        <div className="cv-foot">{t("Keep this page and password private.")}</div>
       </div>
       <div className={`cv-toast${toast ? " show" : ""}`}>{toast}</div>
     </div>

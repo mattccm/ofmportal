@@ -36,7 +36,7 @@ export default async function RequestPreviewPage({
 
   const row = await db.contentRequest.findFirst({
     where: { AND: [requestWhere(access), { id }] },
-    include: { creator: { select: { name: true, portalName: true } } },
+    include: { creator: { select: { name: true, portalName: true, language: true } } },
   });
   if (!row) return <RequestPreviewClient saved={null} waitForDraft={false} />;
 
@@ -68,6 +68,8 @@ export default async function RequestPreviewPage({
     nameTheySee: seen,
     // What they earn for a custom, for people who can see contracts
     customPay: access.has("creatorInfo.contract") ? await customPayFor(id).catch(() => null) : null,
+    // In their language, as their own page shows it
+    language: creator.language,
   };
   return <RequestPreviewClient saved={saved} waitForDraft={false} />;
 }

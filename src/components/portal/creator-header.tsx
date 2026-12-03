@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useBranding } from "@/components/providers/branding-provider";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { useLang } from "@/components/i18n/language-provider";
 
 interface CreatorHeaderProps {
   creatorId: string;
@@ -41,6 +42,7 @@ export function CreatorHeader({
 }: CreatorHeaderProps) {
   const router = useRouter();
   const { branding, agencyName } = useBranding();
+  const { t } = useLang();
 
   const handleLogout = () => {
     localStorage.removeItem("creatorToken");
@@ -77,7 +79,7 @@ export function CreatorHeader({
                   <div className="flex h-9 items-center justify-center">
                     <img
                       src={branding.logoLight}
-                      alt={agencyName || "Agency Logo"}
+                      alt={agencyName || t("Agency Logo")}
                       className="h-8 w-auto max-w-[120px] object-contain"
                     />
                   </div>
@@ -98,7 +100,7 @@ export function CreatorHeader({
                     className="text-lg font-semibold"
                     style={textGradientStyle}
                   >
-                    {branding.portalTitle || "Creator Portal"}
+                    {branding.portalTitle || t("Creator Portal")}
                   </span>
                   {agencyName && (
                     <p className="text-xs text-muted-foreground -mt-0.5">
@@ -121,7 +123,7 @@ export function CreatorHeader({
                 >
                   <a href={branding.supportUrl} target="_blank" rel="noopener noreferrer">
                     <HelpCircle className="h-5 w-5" />
-                    <span className="sr-only">Help</span>
+                    <span className="sr-only">{t("Help")}</span>
                   </a>
                 </Button>
               )}
@@ -144,7 +146,7 @@ export function CreatorHeader({
                     {notificationCount > 9 ? "9+" : notificationCount}
                   </span>
                 )}
-                <span className="sr-only">Notifications</span>
+                <span className="sr-only">{t("Notifications")}</span>
               </Button>
 
               {/* User Menu */}
@@ -167,7 +169,7 @@ export function CreatorHeader({
                         {creatorName}
                       </span>
                       <span className="text-xs text-muted-foreground leading-tight">
-                        Creator
+                        {t("Creator")}
                       </span>
                     </div>
                     <ChevronDown className="h-4 w-4 text-muted-foreground hidden sm:block" />
@@ -191,7 +193,7 @@ export function CreatorHeader({
                       className="flex items-center cursor-pointer"
                     >
                       <User className="mr-2 h-4 w-4" />
-                      Dashboard
+                      {t("Dashboard")}
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
@@ -200,7 +202,7 @@ export function CreatorHeader({
                       className="flex items-center cursor-pointer"
                     >
                       <Settings className="mr-2 h-4 w-4" />
-                      Settings
+                      {t("Settings")}
                     </Link>
                   </DropdownMenuItem>
                   {branding.supportUrl && (
@@ -212,7 +214,7 @@ export function CreatorHeader({
                         className="flex items-center cursor-pointer"
                       >
                         <HelpCircle className="mr-2 h-4 w-4" />
-                        Help & Support
+                        {t("Help & Support")}
                       </a>
                     </DropdownMenuItem>
                   )}
@@ -222,7 +224,7 @@ export function CreatorHeader({
                     className="text-destructive focus:text-destructive cursor-pointer"
                   >
                     <LogOut className="mr-2 h-4 w-4" />
-                    Sign Out
+                    {t("Sign Out")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

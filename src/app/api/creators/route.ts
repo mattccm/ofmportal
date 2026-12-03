@@ -1,3 +1,4 @@
+import { LANGS } from "@/lib/i18n";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { z } from "zod";
@@ -24,6 +25,8 @@ const createCreatorSchema = z.object({
   email: z.string().email("Invalid email address"),
   phone: optionalPhone,
   preferredContact: z.enum(["EMAIL", "SMS", "BOTH"]).default("EMAIL"),
+  // Their invite, portal, emails and texts (src/lib/i18n); unset = not chosen yet
+  language: z.enum(LANGS).optional().nullable(),
   notes: z.string().optional(),
   // false: make the invite link only (staff share it themselves), no email
   sendInvite: z.boolean().default(true),
@@ -194,6 +197,8 @@ export async function POST(req: NextRequest) {
         email: validatedData.email.toLowerCase(),
         phone: validatedData.phone || null,
         preferredContact: validatedData.preferredContact,
+        // Set before the invite goes, so the invite is in their language
+        language: access.has("creatorInfo.preferences") ? (validatedData.language ?? null) : null,
         notes: validatedData.notes || null,
         inviteToken,
         inviteStatus: "PENDING",

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useLang } from "@/components/i18n/language-provider";
 import { timeLeft } from "./time";
 
 export interface CountdownProps {
@@ -21,6 +22,7 @@ export interface CountdownProps {
  * "2 d 4 h late". Red only when overdue or under 48 hours.
  */
 export function Countdown({ due, now, completedAt, size = "sm", className }: CountdownProps) {
+  const { t, lang } = useLang();
   const [tick, setTick] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -32,8 +34,13 @@ export function Countdown({ due, now, completedAt, size = "sm", className }: Cou
   }, [now, completedAt]);
 
   if (completedAt) {
-    const late = timeLeft(due, new Date(completedAt));
-    const text = late.late && late.days > 0 ? `Finished ${late.days === 1 ? "1 day" : `${late.days} days`} late` : "Finished on time";
+    const late = timeLeft(due, new Date(completedAt), undefined, lang);
+    const text =
+      late.late && late.days > 0
+        ? late.days === 1
+          ? t("Finished 1 day late")
+          : t("Finished {n} days late", { n: late.days })
+        : t("Finished on time");
     return (
       <span className={cn("tw-countdown", className)} data-size={size} data-urgent="false">
         {text}
@@ -44,22 +51,22 @@ export function Countdown({ due, now, completedAt, size = "sm", className }: Cou
   // Before mount (and on the server) render against `now` or the due date's
   // own clock-free fallback, so hydration matches; the effect fills it in.
   const at = now ?? tick ?? new Date();
-  const t = timeLeft(due, at);
+  const left = timeLeft(due, at, undefined, lang);
 
   return (
     <span
       className={cn("tw-countdown", className)}
       data-size={size}
-      data-urgent={t.urgent ? "true" : "false"}
+      data-urgent={left.urgent ? "true" : "false"}
       suppressHydrationWarning
     >
       {size === "lg" ? (
         <>
-          {t.parts[0]}
-          <span className="tw-countdown-unit">{t.parts[1]}</span>
+          {left.parts[0]}
+          <span className="tw-countdown-unit">{left.parts[1]}</span>
         </>
       ) : (
-        t.text
+        left.text
       )}
     </span>
   );

@@ -53,6 +53,8 @@ export async function GET(req: NextRequest) {
       name: nameTheySee(creator),
       email: creator.email,
       agencyName: creator.agency.name,
+      // The language the team set for them (null = not chosen: the page keeps this phone's)
+      language: creator.language,
     });
   } catch (error) {
     console.error("Error verifying invite:", error);

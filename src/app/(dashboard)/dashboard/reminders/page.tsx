@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { creatorWhere, getPageAccess, redactCreatorsIn, requestWhere } from "@/lib/access/server";
 import { loadAgencyMessaging } from "@/lib/messaging-server";
-import { loadMessageCopy } from "@/lib/message-copy-server";
+import { loadAllMessageCopy } from "@/lib/message-copy-server";
 import { loadEmailBranding } from "@/lib/email";
 import { NoAccess } from "@/components/access/no-access";
 import { PageHead } from "@/components/creators/people-ui";
@@ -70,7 +70,7 @@ export default async function RemindersPage() {
           .findMany({ where: { agencyId, isActive: true }, select: { id: true, name: true, messaging: true }, orderBy: { name: "asc" } })
           .catch(() => [])
       : Promise.resolve([]),
-    loadMessageCopy(agencyId, { fresh: true }),
+    loadAllMessageCopy(agencyId, { fresh: true }),
     loadEmailBranding(agencyId),
   ]);
 

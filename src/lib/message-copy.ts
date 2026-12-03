@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LANGS, type Lang } from "./i18n";
 
 /**
  * The wording of every message a creator gets, editable on Reminders >
@@ -13,6 +14,10 @@ import { z } from "zod";
  * on lock screens). In an email's subject, heading or button they're allowed
  * since 2026-10-30 (the owner wants request names in subjects) with a
  * heads-up in the editor; the standard wording never uses them there.
+ *
+ * Each creator gets their messages in their language (Creator.language,
+ * src/lib/i18n): every language has its own standard wording, and staff can
+ * edit each one.
  */
 
 export const COPY_KEYS = [
@@ -122,8 +127,72 @@ export const DEFAULT_COPY: Record<CopyKey, MessageCopy> = {
   },
 };
 
+/**
+ * The standard wording in Spanish. Texts may use accents freely: composeSms
+ * drops the ones a 160-character text can't carry (á í ó ú) so a Spanish
+ * text costs the same as an English one.
+ */
+export const DEFAULT_COPY_ES: Record<CopyKey, MessageCopy> = {
+  invite: {
+    subject: "Te invitamos a tu portal",
+    heading: "Te damos la bienvenida, {{firstName}}",
+    body: "Creamos un portal privado solo para ti. Ahí te diremos lo que necesitamos, subirás tu contenido y verás lo que ya está aprobado.\n\nCrear tu cuenta toma menos de un minuto.",
+    button: "Crear mi cuenta",
+    sms: "Hola {{firstName}}, ¡te invitamos a tu portal! Entra con este enlace: {{link}}",
+  },
+  "request.new": {
+    subject: "Tienes una nueva solicitud de contenido",
+    heading: "Algo nuevo para subir",
+    body: "Hola {{firstName}}, te enviamos una nueva solicitud. Ábrela para ver lo que necesitamos y subir tu contenido.",
+    button: "Abrir la solicitud",
+    sms: "Hola {{firstName}}, tienes una nueva solicitud de contenido. Puedes verla en: {{link}}",
+  },
+  "reminder.before": {
+    subject: "Recordatorio: tu contenido {{due}}",
+    heading: "Un recordatorio rápido",
+    body: "Hola {{firstName}}, te recordamos que esta solicitud {{due}}. Súbela cuando puedas y nosotros nos encargamos del resto.",
+    button: "Subir ahora",
+    sms: "Hola {{firstName}}, tu contenido {{due}}. Puedes verlo en: {{link}}",
+  },
+  "reminder.dueToday": {
+    subject: "Recordatorio: tu contenido vence hoy",
+    heading: "Vence hoy",
+    body: "Hola {{firstName}}, esta solicitud vence hoy. Súbela antes de que termine tu día.",
+    button: "Subir ahora",
+    sms: "Hola {{firstName}}, tu contenido vence hoy. Puedes verlo en: {{link}}",
+  },
+  "reminder.overdue": {
+    subject: "Recordatorio: tu contenido {{due}}",
+    heading: "Esta solicitud está atrasada",
+    body: "Hola {{firstName}}, esta solicitud {{due}}. Súbela lo antes posible o escríbenos si necesitas más tiempo.",
+    button: "Subir ahora",
+    sms: "Hola {{firstName}}, tu contenido {{due}}. Puedes verlo en: {{link}}",
+  },
+  "request.changes": {
+    subject: "Te pedimos cambios en tu contenido",
+    heading: "Hacen falta algunos cambios",
+    body: "Hola {{firstName}}, gracias por enviarlo. Antes de aprobarlo, nos gustaría que hicieras algunos cambios. Actualízalo y vuelve a subirlo, y lo revisaremos otra vez.",
+    button: "Ver los comentarios",
+    sms: "Hola {{firstName}}, te pedimos cambios en tu contenido. Mira los comentarios en: {{link}}",
+  },
+  "request.approved": {
+    subject: "Tu contenido fue aprobado",
+    heading: "Aprobado. ¡Gracias!",
+    body: "Hola {{firstName}}, ¡buenas noticias! Tu contenido fue aprobado. Gracias por el gran trabajo.",
+    button: "Abrir tu portal",
+    sms: "Hola {{firstName}}, tu contenido fue aprobado. ¡Gracias!",
+  },
+};
+
+/** The standard wording for each language */
+export const DEFAULT_COPY_BY_LANG: Record<Lang, Record<CopyKey, MessageCopy>> = { en: DEFAULT_COPY, es: DEFAULT_COPY_ES };
+
 /** The plural subject when one email announces several requests and the subject wasn't changed */
 export const SEVERAL_REQUESTS_SUBJECT = "You have new content requests";
+export const SEVERAL_REQUESTS_SUBJECT_BY_LANG: Record<Lang, string> = {
+  en: SEVERAL_REQUESTS_SUBJECT,
+  es: "Tienes nuevas solicitudes de contenido",
+};
 
 export const FIELD_LIMITS: Record<CopyField, number> = { subject: 120, heading: 60, body: 1500, button: 40, sms: 320 };
 
@@ -132,15 +201,24 @@ const PREVIEWED_FIELDS: CopyField[] = ["subject", "heading", "button"];
 
 export type CopyOverrides = Partial<Record<CopyKey, Partial<MessageCopy>>>;
 export type AgencyCopy = Record<CopyKey, MessageCopy>;
+/** The wording in every language */
+export type AgencyCopyByLang = Record<Lang, AgencyCopy>;
 
-/** Agency.settings.messageCopy → the full wording (missing fields use the defaults) */
-export function readCopy(settings: unknown): AgencyCopy {
+/**
+ * Where a language's changes live in Agency.settings.messageCopy:
+ * { v: 1, messages: English changes, es: Spanish changes }
+ */
+export const overridesKey = (lang: Lang) => (lang === "en" ? "messages" : lang);
+
+/** Agency.settings.messageCopy → the full wording in one language (missing fields use that language's defaults) */
+export function readCopy(settings: unknown, lang: Lang = "en"): AgencyCopy {
   const raw = settings && typeof settings === "object" ? (settings as Record<string, unknown>).messageCopy : undefined;
-  const messages = raw && typeof raw === "object" ? ((raw as Record<string, unknown>).messages as CopyOverrides | undefined) : undefined;
+  const messages = raw && typeof raw === "object" ? ((raw as Record<string, unknown>)[overridesKey(lang)] as CopyOverrides | undefined) : undefined;
+  const defaults = DEFAULT_COPY_BY_LANG[lang];
   const out = {} as AgencyCopy;
   for (const k of COPY_KEYS) {
     const o = messages?.[k] ?? {};
-    const d = DEFAULT_COPY[k];
+    const d = defaults[k];
     out[k] = {
       subject: typeof o.subject === "string" && o.subject.trim() ? o.subject : d.subject,
       heading: typeof o.heading === "string" && o.heading.trim() ? o.heading : d.heading,
@@ -152,20 +230,27 @@ export function readCopy(settings: unknown): AgencyCopy {
   return out;
 }
 
-/** Only what differs from the defaults is stored */
-export function toOverrides(copy: AgencyCopy): CopyOverrides {
+/** The wording in every language */
+export function readAllCopy(settings: unknown): AgencyCopyByLang {
+  return Object.fromEntries(LANGS.map((l) => [l, readCopy(settings, l)])) as AgencyCopyByLang;
+}
+
+/** Only what differs from that language's defaults is stored */
+export function toOverrides(copy: AgencyCopy, lang: Lang = "en"): CopyOverrides {
+  const defaults = DEFAULT_COPY_BY_LANG[lang];
   const out: CopyOverrides = {};
   for (const k of COPY_KEYS) {
     const diff: Partial<MessageCopy> = {};
-    for (const f of Object.keys(DEFAULT_COPY[k]) as CopyField[]) {
-      if (copy[k][f].trim() !== DEFAULT_COPY[k][f]) diff[f] = copy[k][f].trim();
+    for (const f of Object.keys(defaults[k]) as CopyField[]) {
+      if (copy[k][f].trim() !== defaults[k][f]) diff[f] = copy[k][f].trim();
     }
     if (Object.keys(diff).length) out[k] = diff;
   }
   return out;
 }
 
-export const isEdited = (copy: MessageCopy, key: CopyKey) => (Object.keys(DEFAULT_COPY[key]) as CopyField[]).some((f) => copy[f].trim() !== DEFAULT_COPY[key][f]);
+export const isEdited = (copy: MessageCopy, key: CopyKey, lang: Lang = "en") =>
+  (Object.keys(DEFAULT_COPY_BY_LANG[lang][key]) as CopyField[]).some((f) => copy[f].trim() !== DEFAULT_COPY_BY_LANG[lang][key][f]);
 
 const FILL_RE = /\{\{\s*([a-zA-Z]+)\s*\}\}/g;
 
@@ -237,8 +322,14 @@ export function usesFillIn(copy: MessageCopy, names: readonly string[]): boolean
   return Object.values(copy).some((t) => [...String(t).matchAll(FILL_RE)].some((m) => names.includes(m[1])));
 }
 
-export function sampleValues(key: CopyKey, daysUntilDue = 3): CopyValues {
-  const due = key === "reminder.dueToday" ? "due today" : key === "reminder.overdue" ? "2 days overdue" : `due in ${daysUntilDue} days`;
+export function sampleValues(key: CopyKey, daysUntilDue = 3, lang: Lang = "en"): CopyValues {
+  const es = lang === "es";
+  const due =
+    key === "reminder.dueToday"
+      ? es ? "vence hoy" : "due today"
+      : key === "reminder.overdue"
+        ? es ? "lleva 2 días de atraso" : "2 days overdue"
+        : es ? `vence en ${daysUntilDue} días` : `due in ${daysUntilDue} days`;
   return {
     firstName: "Jade",
     fullName: "Jade Kim",
@@ -246,20 +337,30 @@ export function sampleValues(key: CopyKey, daysUntilDue = 3): CopyValues {
     teamMember: "Fer",
     requestTitle: "Weekend story set",
     templateName: "Story clips",
-    priority: "High",
+    priority: es ? "Alta" : "High",
     itemCount: "5",
     requestCount: "1",
     due,
-    dueDate: "Fri 3 Nov",
+    dueDate: es ? "vie 3 nov" : "Fri 3 Nov",
     daysLeft: String(daysUntilDue),
     daysOverdue: "2",
     link: LINK.sample,
   };
 }
 
+/**
+ * Accents a 160-character text can't carry (á í ó ú, and capitals) turn the
+ * whole text into a 70-character one, doubling what it costs. Spanish texts
+ * drop just those, as people do in texts; é ñ ü ¿ ¡ fit and stay.
+ */
+export function gsmFriendly(text: string): string {
+  return text.replace(/[áíóúÁÍÓÚ]/g, (ch) => ({ á: "a", í: "i", ó: "o", ú: "u", Á: "A", Í: "I", Ó: "O", Ú: "U" })[ch] ?? ch);
+}
+
 /** The text a creator gets (before the "CCM: " prefix) */
-export function composeSms(copy: MessageCopy, values: CopyValues): string {
-  return fill(copy.sms, values as unknown as Record<string, string>).trim();
+export function composeSms(copy: MessageCopy, values: CopyValues, lang: Lang = "en"): string {
+  const text = fill(copy.sms, values as unknown as Record<string, string>).trim();
+  return lang === "en" ? text : gsmFriendly(text);
 }
 
 /** Characters that fit a 160-character text (GSM 03.38); anything else makes it a 70-character text */

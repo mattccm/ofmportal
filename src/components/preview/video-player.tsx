@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n/language-provider";
 
 interface VideoPlayerProps {
   src: string;
@@ -35,6 +36,7 @@ const PLAYBACK_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const emptySubscribe = () => () => {};
 
 export function VideoPlayer({ src, className, poster, onLoad }: VideoPlayerProps) {
+  const t = useT();
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
@@ -347,7 +349,7 @@ export function VideoPlayer({ src, className, poster, onLoad }: VideoPlayerProps
 
       {/* Big play button overlay */}
       {!isPlaying && (
-        <button aria-label="Play video"
+        <button aria-label={t("Play video")}
           className="absolute inset-0 flex items-center justify-center bg-black/30"
           onClick={togglePlay}
         >
@@ -386,7 +388,7 @@ export function VideoPlayer({ src, className, poster, onLoad }: VideoPlayerProps
 
         {/* Control buttons */}
         <div className="flex items-center gap-2">
-          <Button aria-label={isPlaying ? "Pause" : "Play"}
+          <Button aria-label={t(isPlaying ? "Pause" : "Play")}
             variant="ghost"
             size="icon-sm"
             className="text-white hover:bg-white/20"
@@ -399,34 +401,34 @@ export function VideoPlayer({ src, className, poster, onLoad }: VideoPlayerProps
             )}
           </Button>
 
-          <Button aria-label="Back 10 seconds"
+          <Button aria-label={t("Back 10 seconds")}
             variant="ghost"
             size="icon-sm"
             className="text-white hover:bg-white/20"
             onClick={() => skip(-10)}
-            title="Back 10s (J)"
+            title={t("Back 10s (J)")}
           >
             <SkipBack className="h-4 w-4" />
           </Button>
 
-          <Button aria-label="Forward 10 seconds"
+          <Button aria-label={t("Forward 10 seconds")}
             variant="ghost"
             size="icon-sm"
             className="text-white hover:bg-white/20"
             onClick={() => skip(10)}
-            title="Forward 10s (L)"
+            title={t("Forward 10s (L)")}
           >
             <SkipForward className="h-4 w-4" />
           </Button>
 
           {/* Volume */}
           <div className="flex items-center gap-1 group/volume">
-            <Button aria-label={isMuted || volume === 0 ? "Unmute" : "Mute"}
+            <Button aria-label={t(isMuted || volume === 0 ? "Unmute" : "Mute")}
               variant="ghost"
               size="icon-sm"
               className="text-white hover:bg-white/20"
               onClick={toggleMute}
-              title="Mute (M)"
+              title={t("Mute (M)")}
             >
               {isMuted || volume === 0 ? (
                 <VolumeX className="h-4 w-4" />
@@ -436,7 +438,7 @@ export function VideoPlayer({ src, className, poster, onLoad }: VideoPlayerProps
             </Button>
             <input
               type="range"
-              aria-label="Volume"
+              aria-label={t("Volume")}
               min="0"
               max="1"
               step="0.1"
@@ -489,24 +491,24 @@ export function VideoPlayer({ src, className, poster, onLoad }: VideoPlayerProps
 
           {/* Picture-in-Picture */}
           {isPiPSupported && (
-            <Button aria-label="Picture-in-picture"
+            <Button aria-label={t("Picture-in-picture")}
               variant="ghost"
               size="icon-sm"
               className="text-white hover:bg-white/20"
               onClick={togglePiP}
-              title="Picture-in-Picture (P)"
+              title={t("Picture-in-Picture (P)")}
             >
               <PictureInPicture2 className="h-4 w-4" />
             </Button>
           )}
 
           {/* Fullscreen */}
-          <Button aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+          <Button aria-label={t(isFullscreen ? "Exit fullscreen" : "Fullscreen")}
             variant="ghost"
             size="icon-sm"
             className="text-white hover:bg-white/20"
             onClick={toggleFullscreen}
-            title="Fullscreen (F)"
+            title={t("Fullscreen (F)")}
           >
             {isFullscreen ? (
               <Minimize className="h-4 w-4" />
@@ -524,7 +526,7 @@ export function VideoPlayer({ src, className, poster, onLoad }: VideoPlayerProps
           showControls || !isPlaying ? "opacity-100" : "opacity-0"
         )}
       >
-        Space: Play/Pause | Arrows: Seek/Volume | F: Fullscreen
+        {t("Space: Play/Pause | Arrows: Seek/Volume | F: Fullscreen")}
       </div>
     </div>
   );

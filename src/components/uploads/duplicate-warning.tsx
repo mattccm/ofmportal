@@ -33,6 +33,8 @@ import type {
   DuplicateMatchType,
 } from "@/lib/duplicate-detection";
 import { format } from "date-fns";
+import { useLang } from "@/components/i18n/language-provider";
+import { dateFnsLocale } from "@/lib/i18n/date-fns";
 
 // Props for the inline alert component
 export interface DuplicateAlertProps {
@@ -117,6 +119,7 @@ export function DuplicateAlert({
   onViewDuplicate,
   className,
 }: DuplicateAlertProps) {
+  const { t } = useLang();
   if (!result.isDuplicate || result.matches.length === 0) {
     return null;
   }
@@ -134,16 +137,16 @@ export function DuplicateAlert({
     >
       <AlertTriangle className="h-4 w-4" />
       <AlertTitle className="flex items-center gap-2">
-        Potential Duplicate Detected
+        {t("Potential Duplicate Detected")}
         {isHighConfidence && (
           <span className="text-xs font-normal px-2 py-0.5 rounded-full bg-changes/20 text-changes">
-            {Math.round(topMatch.confidence * 100)}% match
+            {t("{n}% match", { n: Math.round(topMatch.confidence * 100) })}
           </span>
         )}
       </AlertTitle>
       <AlertDescription className="mt-2">
         <p className="text-sm">
-          &quot;{fileName}&quot; appears to be similar to an existing file:
+          {t('"{name}" appears to be similar to an existing file:', { name: fileName })}
           <strong className="ml-1">&quot;{topMatch.existingFileName}&quot;</strong>
         </p>
         <div className="flex items-center gap-3 mt-3">
@@ -155,7 +158,7 @@ export function DuplicateAlert({
               className="text-changes border-changes/30 hover:bg-changes/10"
             >
               <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
-              View Existing
+              {t("View Existing")}
             </Button>
           )}
           {onDismiss && (
@@ -165,7 +168,7 @@ export function DuplicateAlert({
               onClick={onDismiss}
               className="text-changes hover:text-changes"
             >
-              Dismiss
+              {t("Dismiss")}
             </Button>
           )}
         </div>
@@ -185,6 +188,7 @@ function MatchItem({
   onView?: (uploadId: string) => void;
 }) {
   const severity = getMatchSeverity(match.type);
+  const { t, lang } = useLang();
 
   return (
     <div
@@ -207,7 +211,7 @@ function MatchItem({
               getConfidenceBadgeColor(match.confidence)
             )}
           >
-            {Math.round(match.confidence * 100)}% match
+            {t("{n}% match", { n: Math.round(match.confidence * 100) })}
           </span>
         </div>
         <p className="text-xs text-muted-foreground mt-1">
@@ -215,7 +219,7 @@ function MatchItem({
           {match.existingUploadedAt && (
             <>
               <span className="mx-1">-</span>
-              Uploaded {format(match.existingUploadedAt, "MMM d, yyyy")}
+              {t("Uploaded {day}", { day: format(match.existingUploadedAt, lang === "es" ? "d MMM yyyy" : "MMM d, yyyy", { locale: dateFnsLocale(lang) }) })}
             </>
           )}
         </p>
@@ -224,7 +228,7 @@ function MatchItem({
         </p>
       </div>
       {onView && (
-        <Button aria-label="View existing upload"
+        <Button aria-label={t("View existing upload")}
           variant="ghost"
           size="sm"
           onClick={() => onView(match.existingUploadId)}
@@ -251,6 +255,7 @@ export function DuplicateWarningDialog({
   onViewExisting,
   isProcessing = false,
 }: DuplicateWarningDialogProps) {
+  const { t } = useLang();
   const [selectedAction, setSelectedAction] = useState<
     "replace" | "keep_both" | null
   >(null);
@@ -284,12 +289,12 @@ export function DuplicateWarningDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-changes">
             <AlertTriangle className="h-5 w-5" />
-            Duplicate Content Detected
+            {t("Duplicate Content Detected")}
           </DialogTitle>
           <DialogDescription>
             {hasExactMatch
-              ? "This file appears to be an exact duplicate of an existing upload."
-              : "This file appears similar to existing uploads in your library."}
+              ? t("This file appears to be an exact duplicate of an existing upload.")
+              : t("This file appears similar to existing uploads in your library.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -302,7 +307,7 @@ export function DuplicateWarningDialog({
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate">{newFile.name}</p>
               <p className="text-xs text-muted-foreground">
-                {formatFileSize(newFile.size)} - New upload
+                {formatFileSize(newFile.size)} - {t("New upload")}
               </p>
             </div>
           </div>
@@ -310,7 +315,7 @@ export function DuplicateWarningDialog({
           {/* Matches list */}
           <div className="space-y-2">
             <p className="text-sm font-medium text-muted-foreground">
-              Potential matches ({result.matches.length}):
+              {t("Potential matches ({n}):", { n: result.matches.length })}
             </p>
             <div className="max-h-48 overflow-y-auto space-y-2">
               {result.matches.map((match) => (
@@ -336,15 +341,11 @@ export function DuplicateWarningDialog({
             )}
           >
             <p className="text-sm">
-              <strong>Recommendation:</strong>{" "}
-              {recommendedAction === "replace" &&
-                "Replace the existing file with this new version."}
-              {recommendedAction === "keep_both" &&
-                "Keep both files as they appear to be different enough."}
-              {recommendedAction === "review" &&
-                "Review carefully before deciding."}
-              {recommendedAction === "proceed" &&
-                "Proceed with the upload."}
+              <strong>{t("Recommendation:")}</strong>{" "}
+              {recommendedAction === "replace" && t("Replace the existing file with this new version.")}
+              {recommendedAction === "keep_both" && t("Keep both files as they appear to be different enough.")}
+              {recommendedAction === "review" && t("Review carefully before deciding.")}
+              {recommendedAction === "proceed" && t("Proceed with the upload.")}
             </p>
           </div>
         </div>
@@ -357,7 +358,7 @@ export function DuplicateWarningDialog({
             className="w-full sm:w-auto"
           >
             <XCircle className="h-4 w-4 mr-2" />
-            Cancel Upload
+            {t("Cancel Upload")}
           </Button>
           <Button
             variant="outline"
@@ -374,7 +375,7 @@ export function DuplicateWarningDialog({
             ) : (
               <CheckCircle2 className="h-4 w-4 mr-2" />
             )}
-            Keep Both
+            {t("Keep Both")}
           </Button>
           <Button
             onClick={handleReplace}
@@ -386,7 +387,7 @@ export function DuplicateWarningDialog({
             ) : (
               <RefreshCw className="h-4 w-4 mr-2" />
             )}
-            Replace Existing
+            {t("Replace Existing")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -11,6 +11,7 @@ import {
   Upload,
   type LucideIcon,
 } from "lucide-react";
+import { translator, type Lang } from "@/lib/i18n";
 
 /**
  * The state of one requested field, as the wall draws it. Every state is a
@@ -164,23 +165,24 @@ export function stripLabel(fields: FieldSummary[], audience: StateAudience = "st
 }
 
 /** "2 of 6 approved · 2 to review · 1 needs changes · 1 overdue · 2 to do" */
-export function fieldSummary(fields: FieldSummary[], audience: StateAudience = "staff"): string {
+export function fieldSummary(fields: FieldSummary[], audience: StateAudience = "staff", lang: Lang = "en"): string {
+  const t = translator(lang);
   const n = fields.length;
   const count = (s: FieldState) => fields.filter((f) => f.state === s).length;
   const approved = count("approved");
-  if (n > 0 && approved === n) return `${n === 1 ? "1 field" : `${n} fields`} approved`;
-  const parts = [`${approved} of ${n} approved`];
+  if (n > 0 && approved === n) return n === 1 ? t("1 field approved") : t("{n} fields approved", { n });
+  const parts = [t("{a} of {n} approved", { a: approved, n })];
   const ready = count("ready");
   const changes = count("changes");
   const toDo = count("waiting");
   const overdue = count("overdue");
   if (audience === "creator") {
     const unsent = fields.filter((f) => f.state === "ready" && f.unsent).length;
-    if (unsent) parts.push(`${unsent} not sent yet`);
-    if (ready - unsent) parts.push(`${ready - unsent} waiting for review`);
+    if (unsent) parts.push(t("{n} not sent yet", { n: unsent }));
+    if (ready - unsent) parts.push(t("{n} waiting for review", { n: ready - unsent }));
   } else if (ready) parts.push(`${ready} to review`);
-  if (changes) parts.push(`${changes} ${changes === 1 ? "needs" : "need"} changes`);
-  if (overdue) parts.push(`${overdue} overdue`);
-  if (toDo) parts.push(`${toDo} to do`);
+  if (changes) parts.push(t(changes === 1 ? "{n} needs changes" : "{n} need changes", { n: changes }));
+  if (overdue) parts.push(t("{n} overdue", { n: overdue }));
+  if (toDo) parts.push(t("{n} to do", { n: toDo }));
   return parts.join(" · ");
 }

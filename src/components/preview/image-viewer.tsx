@@ -12,6 +12,7 @@ import {
   ImageOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n/language-provider";
 
 interface ImageViewerProps {
   src: string;
@@ -22,6 +23,7 @@ interface ImageViewerProps {
 }
 
 export function ImageViewer({ src, alt, className, onLoad, onError }: ImageViewerProps) {
+  const t = useT();
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -250,9 +252,9 @@ export function ImageViewer({ src, alt, className, onLoad, onError }: ImageViewe
           <ImageOff className="h-12 w-12 text-white/60" />
         </div>
         <div>
-          <p className="text-white font-medium">Image unavailable</p>
+          <p className="text-white font-medium">{t("Image unavailable")}</p>
           <p className="text-white/50 text-sm mt-1">
-            This file could not be loaded. It may have been moved or deleted.
+            {t("This file could not be loaded. It may have been moved or deleted.")}
           </p>
         </div>
       </div>
@@ -296,13 +298,13 @@ export function ImageViewer({ src, alt, className, onLoad, onError }: ImageViewe
 
       {/* Controls toolbar */}
       <div className="absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-0.5 sm:gap-1 p-1 sm:p-1.5 bg-black/70 backdrop-blur-sm rounded-lg border border-white/10">
-        <Button aria-label="Zoom out"
+        <Button aria-label={t("Zoom out")}
           variant="ghost"
           size="icon-sm"
           className="text-white hover:bg-white/20"
           onClick={handleZoomOut}
           disabled={scale <= MIN_SCALE}
-          title="Zoom out (-)"
+          title={t("Zoom out (-)")}
         >
           <ZoomOut className="h-4 w-4" />
         </Button>
@@ -311,47 +313,47 @@ export function ImageViewer({ src, alt, className, onLoad, onError }: ImageViewe
           {Math.round(scale * 100)}%
         </span>
 
-        <Button aria-label="Zoom in"
+        <Button aria-label={t("Zoom in")}
           variant="ghost"
           size="icon-sm"
           className="text-white hover:bg-white/20"
           onClick={handleZoomIn}
           disabled={scale >= MAX_SCALE}
-          title="Zoom in (+)"
+          title={t("Zoom in (+)")}
         >
           <ZoomIn className="h-4 w-4" />
         </Button>
 
         <div className="w-px h-5 bg-white/20 mx-1" />
 
-        <Button aria-label="Rotate left"
+        <Button aria-label={t("Rotate left")}
           variant="ghost"
           size="icon-sm"
           className="text-white hover:bg-white/20"
           onClick={handleRotateLeft}
-          title="Rotate left (Shift+R)"
+          title={t("Rotate left (Shift+R)")}
         >
           <RotateCcw className="h-4 w-4" />
         </Button>
 
-        <Button aria-label="Rotate right"
+        <Button aria-label={t("Rotate right")}
           variant="ghost"
           size="icon-sm"
           className="text-white hover:bg-white/20"
           onClick={handleRotateRight}
-          title="Rotate right (R)"
+          title={t("Rotate right (R)")}
         >
           <RotateCw className="h-4 w-4" />
         </Button>
 
         <div className="w-px h-5 bg-white/20 mx-1" />
 
-        <Button aria-label="Fit to screen"
+        <Button aria-label={t("Fit to screen")}
           variant="ghost"
           size="icon-sm"
           className="text-white hover:bg-white/20"
           onClick={handleFitToScreen}
-          title="Fit to screen (0)"
+          title={t("Fit to screen (0)")}
         >
           <Maximize className="h-4 w-4" />
         </Button>
@@ -361,7 +363,7 @@ export function ImageViewer({ src, alt, className, onLoad, onError }: ImageViewe
             <div className="w-px h-5 bg-white/20 mx-1" />
             <div className="flex items-center gap-1 text-xs text-white/70 px-2">
               <Move className="h-3 w-3" />
-              <span>Drag to pan</span>
+              <span>{t("Drag to pan")}</span>
             </div>
           </>
         )}
@@ -369,7 +371,7 @@ export function ImageViewer({ src, alt, className, onLoad, onError }: ImageViewe
 
       {/* Keyboard shortcuts hint - hidden on mobile */}
       <div className="hidden sm:block absolute top-4 right-4 text-xs text-white/50 bg-black/30 px-2 py-1 rounded">
-        Scroll to zoom | +/- keys | R to rotate
+        {t("Scroll to zoom | +/- keys | R to rotate")}
       </div>
     </div>
   );

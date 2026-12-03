@@ -181,6 +181,8 @@ async function getProfile(creatorId: string, access: Access): Promise<ProfileDat
       archivedAt: creator.archivedAt ? creator.archivedAt.toISOString() : null,
       timezone: see.location ? creator.timezone : null,
       preferredContact: see.preferences ? creator.preferredContact : null,
+      // Their portal, emails and texts; undefined when the role can't see it
+      language: see.preferences ? (creator.language ?? null) : undefined,
       createdAt: creator.createdAt.toISOString(),
       lastLoginAt: see.activity && creator.lastLoginAt ? creator.lastLoginAt.toISOString() : null,
       // "Set up your phone" (shown with activity: it says how they use the portal)

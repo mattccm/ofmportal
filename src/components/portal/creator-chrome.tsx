@@ -18,6 +18,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { ViewerTimeZoneProvider } from "@/components/title-wall/viewer-time";
+import { useLang } from "@/components/i18n/language-provider";
+import type { T } from "@/lib/i18n";
 
 interface NavItem {
   href: string;
@@ -33,11 +35,30 @@ export const creatorNavItems: NavItem[] = [
 ];
 const navItems = creatorNavItems;
 
+/** A destination's name in the creator's language */
+function navLabel(label: string, t: T): string {
+  switch (label) {
+    case "Home":
+      return t("Home");
+    case "Requests":
+      return t("Requests");
+    case "Calendar":
+      return t("Calendar");
+    case "Messages":
+      return t("Messages");
+    case "Settings":
+      return t("Settings");
+    default:
+      return label;
+  }
+}
+
 const PreviewLinks = React.createContext(false);
 
 /** A link that, in a preview, stays put and says so */
 function NavLink({ href, onClick, ...props }: React.ComponentProps<typeof Link>) {
   const preview = React.useContext(PreviewLinks);
+  const { t } = useLang();
   if (!preview) return <Link href={href} onClick={onClick} {...props} />;
   return (
     <a
@@ -45,7 +66,7 @@ function NavLink({ href, onClick, ...props }: React.ComponentProps<typeof Link>)
       {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
       onClick={(e) => {
         e.preventDefault();
-        toast("This is a preview: only the request works here.");
+        toast(t("This is a preview: only the request works here."));
       }}
     />
   );
@@ -104,6 +125,7 @@ export function CreatorChrome({
   children: React.ReactNode;
 }) {
   const { branding, agencyName } = useBranding();
+  const { t } = useLang();
   const typing = useTypingOnTouch();
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const initials =
@@ -140,7 +162,7 @@ export function CreatorChrome({
         {side === "bar" ? (
           <button
             type="button"
-            aria-label={`Account: ${creator.name}`}
+            aria-label={t("Account: {name}", { name: creator.name })}
             className="grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {avatar}
@@ -148,7 +170,7 @@ export function CreatorChrome({
         ) : (
           <button
             type="button"
-            aria-label={`Account: ${creator.name}`}
+            aria-label={t("Account: {name}", { name: creator.name })}
             className="flex h-12 w-full items-center gap-3 rounded-md px-2 text-left transition-colors hover:bg-tile focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {avatar}
@@ -165,13 +187,13 @@ export function CreatorChrome({
         <DropdownMenuItem asChild>
           <NavLink href="/creator/settings" className="cursor-pointer">
             <Settings className="mr-2 h-4 w-4" />
-            Settings
+            {t("Settings")}
           </NavLink>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={onLogout} className="cursor-pointer text-late focus:text-late">
           <LogOut className="mr-2 h-4 w-4" />
-          Sign out
+          {t("Sign out")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -186,12 +208,12 @@ export function CreatorChrome({
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-line bg-ground px-3 pb-4 pt-5 lg:flex">
         <NavLink
           href="/creator/dashboard"
-          aria-label={`${agencyName || "CCM"}, Home`}
+          aria-label={t("{brand}, Home", { brand: agencyName || "CCM" })}
           className="mb-6 ml-1 grid size-11 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {logo}
         </NavLink>
-        <nav aria-label="Main" className="flex flex-col gap-0.5">
+        <nav aria-label={t("Main")} className="flex flex-col gap-0.5">
           {allItems.map((item) => {
             const active = isActive(item.href);
             return (
@@ -209,7 +231,7 @@ export function CreatorChrome({
                 )}
               >
                 {item.icon}
-                {item.label}
+                {navLabel(item.label, t)}
               </NavLink>
             );
           })}
@@ -222,14 +244,14 @@ export function CreatorChrome({
         <div className="mx-auto flex h-14 w-full max-w-[560px] items-center gap-2 px-4 md:max-w-[720px]">
           <NavLink
             href="/creator/dashboard"
-            aria-label={`${agencyName || "CCM"}, Home`}
+            aria-label={t("{brand}, Home", { brand: agencyName || "CCM" })}
             className="grid size-11 shrink-0 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {logo}
           </NavLink>
           <span className="flex-1" />
 
-          <nav aria-label="Main" className="hidden items-center gap-0.5 sm:flex">
+          <nav aria-label={t("Main")} className="hidden items-center gap-0.5 sm:flex">
             {navItems.map((item) => {
               const active = isActive(item.href);
               return (
@@ -243,7 +265,7 @@ export function CreatorChrome({
                     active ? "bg-tile text-foreground" : "text-ink-2 hover:bg-tile hover:text-foreground"
                   )}
                 >
-                  {item.label}
+                  {navLabel(item.label, t)}
                 </NavLink>
               );
             })}
@@ -255,7 +277,7 @@ export function CreatorChrome({
 
       {/* Phone tab bar: every destination one thumb away */}
       <nav
-        aria-label="Main"
+        aria-label={t("Main")}
         // Not while typing: the keyboard is up and the bar would only crowd the screen
         className={cn("fixed inset-x-0 bottom-0 z-40 border-t border-line bg-tile sm:hidden", typing && "hidden")}
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
@@ -276,7 +298,7 @@ export function CreatorChrome({
                 )}
               >
                 <span className={cn("[&_svg]:stroke-[1.5]", active && "[&_svg]:stroke-2")}>{item.icon}</span>
-                {item.label}
+                {navLabel(item.label, t)}
               </NavLink>
             );
           })}

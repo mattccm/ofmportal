@@ -22,8 +22,10 @@ import {
   clearCreatorSession,
 } from "@/lib/remember-token";
 import { setCreatorCookie } from "@/lib/creator-cookies";
+import { useLang } from "@/components/i18n/language-provider";
 
 function LoginForm() {
+  const { t } = useLang();
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawCallback = searchParams.get("callbackUrl");
@@ -44,6 +46,8 @@ function LoginForm() {
   const [email, setEmail] = useState(() => searchParams.get("email") || "");
   const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");
+  // English as the server and this page write it; shown through t() so the
+  // picker switches it too
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [requires2FA, setRequires2FA] = useState(false);
@@ -304,10 +308,10 @@ function LoginForm() {
         <div className="space-y-2 text-center">
           <Loader2 className="h-8 w-8 animate-spin mx-auto text-ink-2" />
           <h1 className="text-xl font-bold tracking-tight text-foreground">
-            {autoLoginInProgress ? "Signing you in..." : "Redirecting..."}
+            {t(autoLoginInProgress ? "Signing you in..." : "Redirecting...")}
           </h1>
           <p className="text-muted-foreground text-sm">
-            {autoLoginInProgress ? "Using your saved credentials" : "Please wait..."}
+            {t(autoLoginInProgress ? "Using your saved credentials" : "Please wait...")}
           </p>
         </div>
       </div>
@@ -319,10 +323,10 @@ function LoginForm() {
       {/* Header */}
       <div className="space-y-2">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Welcome back
+          {t("Welcome back")}
         </h1>
         <p className="text-muted-foreground">
-          Sign in to access your portal
+          {t("Sign in to access your portal")}
         </p>
       </div>
 
@@ -330,14 +334,14 @@ function LoginForm() {
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
           <div className="p-4 rounded-xl bg-red-50 border border-red-200 dark:bg-red-900/20 dark:border-red-800">
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+            <p className="text-sm text-red-600 dark:text-red-400">{t(error)}</p>
           </div>
         )}
 
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email" className="text-sm font-medium">
-              Email address
+              {t("Email address")}
             </Label>
             <Input
               id="email"
@@ -354,19 +358,19 @@ function LoginForm() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="password" className="text-sm font-medium">
-                Password
+                {t("Password")}
               </Label>
               <Link
                 href="/forgot-password"
                 className="text-sm text-ink-2 underline decoration-ctl-hi underline-offset-[3px] transition-colors hover:text-foreground hover:decoration-ink"
               >
-                Forgot password?
+                {t("Forgot password?")}
               </Link>
             </div>
             <Input
               id="password"
               type="password"
-              placeholder="Enter your password"
+              placeholder={t("Enter your password")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -377,7 +381,7 @@ function LoginForm() {
 
           {/* Stay Signed In - especially useful for PWA users */}
           <div className="flex items-center space-x-3">
-            <Checkbox aria-label="Stay signed in"
+            <Checkbox aria-label={t("Stay signed in")}
               id="staySignedIn"
               checked={staySignedIn}
               onCheckedChange={(checked) => setStaySignedIn(checked === true)}
@@ -388,12 +392,12 @@ function LoginForm() {
                 htmlFor="staySignedIn"
                 className="text-sm font-medium cursor-pointer"
               >
-                Stay signed in
+                {t("Stay signed in")}
               </Label>
               {isPWA && (
                 <span className="inline-flex items-center gap-1 text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
                   <Smartphone className="h-3 w-3" />
-                  Recommended for app
+                  {t("Recommended for app")}
                 </span>
               )}
             </div>
@@ -404,7 +408,7 @@ function LoginForm() {
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-icon" />
                 <Label htmlFor="totpCode" className="text-sm font-medium">
-                  Two-Factor Authentication
+                  {t("Two-Factor Authentication")}
                 </Label>
               </div>
               <Input
@@ -421,7 +425,7 @@ function LoginForm() {
                 className="h-14 px-4 text-center text-2xl font-semibold tracking-[0.3em] tabular-nums"
               />
               <p className="text-xs text-muted-foreground text-center">
-                Enter the 6-digit code from your authenticator app, or a backup code
+                {t("Enter the 6-digit code from your authenticator app, or a backup code")}
               </p>
             </div>
           )}
@@ -436,7 +440,7 @@ function LoginForm() {
             <Loader2 className="h-5 w-5 animate-spin" />
           ) : (
             <>
-              {requires2FA ? "Verify & Sign In" : "Sign In"}
+              {t(requires2FA ? "Verify & Sign In" : "Sign In")}
               <ArrowRight className="ml-2 h-5 w-5" />
             </>
           )}
@@ -446,7 +450,8 @@ function LoginForm() {
       {/* Footer */}
       <div className="pt-4 border-t border-border">
         <p className="text-sm text-center text-muted-foreground">
-          Need access? Contact your administrator.
+          {t("Need access? Contact your administrator.")}
+
         </p>
       </div>
     </div>

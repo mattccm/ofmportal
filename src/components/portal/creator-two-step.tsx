@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useLang } from "@/components/i18n/language-provider";
 
 /**
  * Creator Settings > Two-step sign-in: after their password, a code from an
@@ -38,6 +39,7 @@ async function call(body?: unknown) {
 }
 
 export function CreatorTwoStep() {
+  const { t } = useLang();
   const [step, setStep] = React.useState<Step>({ name: "loading" });
   const [code, setCode] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -55,18 +57,19 @@ export function CreatorTwoStep() {
     try {
       await fn();
     } catch (e) {
-      setProblem(e instanceof Error ? e.message : "That didn't work. Try again.");
+      // call() throws the server's English (or its own): said in their language here
+      setProblem(e instanceof Error ? t(e.message) : t("That didn't work. Try again."));
     } finally {
       setBusy(false);
     }
   };
 
-  const copy = async (text: string, what: string) => {
+  const copy = async (text: string, copied: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      toast.success(`${what} copied`);
+      toast.success(copied);
     } catch {
-      toast.error("Couldn't copy. Select it and copy it instead.");
+      toast.error(t("Couldn't copy. Select it and copy it instead."));
     }
   };
 
@@ -91,14 +94,15 @@ export function CreatorTwoStep() {
     </p>
   );
 
-  if (step.name === "loading") return <p className="text-[14px] text-ink-2">Checking…</p>;
+  if (step.name === "loading") return <p className="text-[14px] text-ink-2">{t("Checking…")}</p>;
 
   if (step.name === "off") {
     return (
       <div>
         <p className="text-[14px] leading-normal text-ink-2">
-          Off. Turn it on and signing in with your password also needs a code from an authenticator app on your phone, so
-          nobody gets in with just your password.
+          {t(
+            "Off. Turn it on and signing in with your password also needs a code from an authenticator app on your phone, so nobody gets in with just your password."
+          )}
         </p>
         <Button
           className="mt-3 h-11 md:h-9"
@@ -112,7 +116,7 @@ export function CreatorTwoStep() {
           }
         >
           {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}
-          Turn on two-step sign-in
+          {t("Turn on two-step sign-in")}
         </Button>
         {errorLine}
       </div>
@@ -125,25 +129,26 @@ export function CreatorTwoStep() {
       <div>
         <ol className="list-decimal space-y-2 pl-5 text-[14px] leading-normal text-ink-2">
           <li>
-            Add CCM to an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, or the Passwords app
-            on an iPhone).
+            {t(
+              "Add CCM to an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, or the Passwords app on an iPhone)."
+            )}
             <div className="mt-2 flex flex-wrap gap-2">
               <Button asChild variant="outline" className="h-11 md:h-9">
-                <a href={step.uri}>Add to my authenticator app</a>
+                <a href={step.uri}>{t("Add to my authenticator app")}</a>
               </Button>
-              <Button variant="ghost" className="h-11 md:h-9" onClick={() => void copy(step.secret, "Key")}>
+              <Button variant="ghost" className="h-11 md:h-9" onClick={() => void copy(step.secret, t("Key copied"))}>
                 <Copy aria-hidden="true" />
-                Copy the key
+                {t("Copy the key")}
               </Button>
             </div>
             <p className="mt-2 font-mono text-[13px] text-ink">{key}</p>
             {/* eslint-disable-next-line @next/next/no-img-element -- a data URL made on the server */}
-            <img src={step.qr} alt="QR code to scan with an authenticator app" width={160} height={160} className="mt-2 hidden rounded-md bg-white p-1 sm:block" />
-            <p className="mt-1 hidden text-[13px] sm:block">On a computer? Scan this with the app on your phone.</p>
+            <img src={step.qr} alt={t("QR code to scan with an authenticator app")} width={160} height={160} className="mt-2 hidden rounded-md bg-white p-1 sm:block" />
+            <p className="mt-1 hidden text-[13px] sm:block">{t("On a computer? Scan this with the app on your phone.")}</p>
           </li>
-          <li>Type the 6-digit code the app shows for CCM.</li>
+          <li>{t("Type the 6-digit code the app shows for CCM.")}</li>
         </ol>
-        {codeField("Code from the app")}
+        {codeField(t("Code from the app"))}
         {errorLine}
         <div className="mt-3 flex flex-wrap gap-2">
           <Button
@@ -158,10 +163,10 @@ export function CreatorTwoStep() {
             }
           >
             {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
-            Turn on
+            {t("Turn on")}
           </Button>
           <Button variant="ghost" className="h-11 md:h-9" onClick={() => setStep({ name: "off" })} disabled={busy}>
-            Not now
+            {t("Not now")}
           </Button>
         </div>
       </div>
@@ -171,22 +176,22 @@ export function CreatorTwoStep() {
   if (step.name === "codes") {
     return (
       <div>
-        <p className="text-[14px] font-semibold text-ink">Two-step sign-in is on. Keep these backup codes somewhere safe.</p>
+        <p className="text-[14px] font-semibold text-ink">{t("Two-step sign-in is on. Keep these backup codes somewhere safe.")}</p>
         <p className="mt-1 text-[14px] leading-normal text-ink-2">
-          If you lose your phone, each one signs you in once instead of a code from the app. You won&rsquo;t see them again.
+          {t("If you lose your phone, each one signs you in once instead of a code from the app. You won’t see them again.")}
         </p>
-        <ul className="mt-3 grid max-w-[320px] grid-cols-2 gap-x-6 gap-y-1 font-mono text-[15px] text-ink" aria-label="Backup codes">
+        <ul className="mt-3 grid max-w-[320px] grid-cols-2 gap-x-6 gap-y-1 font-mono text-[15px] text-ink" aria-label={t("Backup codes")}>
           {step.codes.map((c) => (
             <li key={c}>{c}</li>
           ))}
         </ul>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="outline" className="h-11 md:h-9" onClick={() => void copy(step.codes.join("\n"), "Backup codes")}>
+          <Button variant="outline" className="h-11 md:h-9" onClick={() => void copy(step.codes.join("\n"), t("Backup codes copied"))}>
             <Copy aria-hidden="true" />
-            Copy the codes
+            {t("Copy the codes")}
           </Button>
           <Button className="h-11 md:h-9" onClick={() => setStep({ name: "on", left: step.codes.length })}>
-            I&rsquo;ve saved them
+            {t("I’ve saved them")}
           </Button>
         </div>
       </div>
@@ -198,9 +203,11 @@ export function CreatorTwoStep() {
     return (
       <div>
         <p className="text-[14px] leading-normal text-ink-2">
-          {off ? "To turn it off, type a code from your authenticator app (or a backup code)." : "To get new backup codes, type a code from your authenticator app. The old backup codes stop working."}
+          {off
+            ? t("To turn it off, type a code from your authenticator app (or a backup code).")
+            : t("To get new backup codes, type a code from your authenticator app. The old backup codes stop working.")}
         </p>
-        {codeField("Code")}
+        {codeField(t("Code"))}
         {errorLine}
         <div className="mt-3 flex flex-wrap gap-2">
           <Button
@@ -213,16 +220,16 @@ export function CreatorTwoStep() {
                 setCode("");
                 if (off) {
                   setStep({ name: "off" });
-                  toast("Two-step sign-in is off.");
+                  toast(t("Two-step sign-in is off."));
                 } else setStep({ name: "codes", codes: d.backupCodes ?? [] });
               })
             }
           >
             {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
-            {off ? "Turn off" : "Get new codes"}
+            {off ? t("Turn off") : t("Get new codes")}
           </Button>
           <Button variant="ghost" className="h-11 md:h-9" onClick={() => setStep({ name: "on", left: step.left })} disabled={busy}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </div>
       </div>
@@ -233,15 +240,17 @@ export function CreatorTwoStep() {
   return (
     <div>
       <p className="text-[14px] leading-normal text-ink-2">
-        On. Signing in with your password also needs a code from your authenticator app.{" "}
-        {step.left > 0 ? `${step.left} backup ${step.left === 1 ? "code" : "codes"} left.` : "No backup codes left: get new ones."}
+        {t("On. Signing in with your password also needs a code from your authenticator app.")}{" "}
+        {step.left > 0
+          ? t(step.left === 1 ? "1 backup code left." : "{n} backup codes left.", { n: step.left })
+          : t("No backup codes left: get new ones.")}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="outline" className="h-11 md:h-9" onClick={() => (setCode(""), setProblem(null), setStep({ name: "prove", why: "new-codes", left: step.left }))}>
-          New backup codes
+          {t("New backup codes")}
         </Button>
         <Button variant="ghost" className="h-11 md:h-9" onClick={() => (setCode(""), setProblem(null), setStep({ name: "prove", why: "disable", left: step.left }))}>
-          Turn off
+          {t("Turn off")}
         </Button>
       </div>
     </div>

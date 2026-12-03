@@ -16,7 +16,7 @@ import { TimingPanel } from "@/components/reminders/timing-panel";
 import { TextsPanel, type TemplateTexts } from "@/components/reminders/texts-panel";
 import { TextSetupPanel } from "@/components/reminders/text-setup-panel";
 import { WordingPanel } from "@/components/reminders/wording-panel";
-import type { AgencyCopy } from "@/lib/message-copy";
+import type { AgencyCopyByLang } from "@/lib/message-copy";
 import type { EmailBranding } from "@/lib/email-layout";
 import { useAccess } from "@/lib/access/client";
 import type { AgencyMessaging } from "@/lib/messaging";
@@ -53,7 +53,8 @@ interface RemindersClientProps {
   tabs: ReminderTab[];
   messaging: AgencyMessaging;
   templates: TemplateTexts[];
-  copy: AgencyCopy;
+  /** The wording in every language */
+  copy: AgencyCopyByLang;
   branding: EmailBranding;
 }
 
@@ -367,7 +368,7 @@ export function RemindersClient({ initialReminders, creators, tabs, messaging, t
 
       {tabs.includes("timing") && (
         <TabsContent value="timing">
-          <TimingPanel messaging={messaging} copy={copy} />
+          <TimingPanel messaging={messaging} copy={copy.en} />
         </TabsContent>
       )}
 

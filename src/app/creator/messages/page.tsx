@@ -10,7 +10,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDay, useViewerTimeZone } from "@/components/title-wall";
 import { localDay, zonedParts } from "@/lib/due";
-import { STATUS_WORD } from "@/components/portal/creator-words";
+import { statusWord } from "@/components/portal/creator-words";
+import { useLang } from "@/components/i18n/language-provider";
+import type { Lang, T } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface ForwardedItem {
@@ -65,12 +67,12 @@ function dayKey(iso: string, tz: string) {
   return localDay(iso, tz);
 }
 
-function dayLabel(iso: string, tz: string) {
+function dayLabel(iso: string, tz: string, t: T, lang: Lang) {
   const now = Date.now();
   const k = dayKey(iso, tz);
-  if (k === dayKey(new Date(now).toISOString(), tz)) return "Today";
-  if (k === dayKey(new Date(now - 86_400_000).toISOString(), tz)) return "Yesterday";
-  return formatDay(iso, tz);
+  if (k === dayKey(new Date(now).toISOString(), tz)) return t("Today");
+  if (k === dayKey(new Date(now - 86_400_000).toISOString(), tz)) return t("Yesterday");
+  return formatDay(iso, tz, lang);
 }
 
 function token() {
@@ -82,25 +84,31 @@ function token() {
 }
 
 /** Who wrote it: "You", or the team member's first name */
-function senderName(m: ChatMessage) {
-  return m.mine ? "You" : m.from || "Your team";
+function senderName(m: ChatMessage, t: T) {
+  return m.mine ? t("You") : m.from || t("Your team");
+}
+
+/** A request's status word, in the creator's language */
+function statusOf(status: string, t: T, lang: Lang) {
+  return statusWord(status, lang) ?? t("Open");
 }
 
 /** The conversation, oldest first, with a day line where the day changes */
 function Timeline({ messages, emptyText }: { messages: ChatMessage[]; emptyText: string }) {
   const tz = useViewerTimeZone();
+  const { t, lang } = useLang();
   if (messages.length === 0) {
     return <p className="mt-6 text-center text-[15px] leading-normal text-ink-2">{emptyText}</p>;
   }
   return (
-    <ol className="mt-4 space-y-3" aria-label="Messages">
+    <ol className="mt-4 space-y-3" aria-label={t("Messages")}>
       {messages.map((m, i) => {
         const newDay = i === 0 || dayKey(messages[i - 1].createdAt, tz) !== dayKey(m.createdAt, tz);
         return (
           <li key={m.id}>
             {newDay && (
               <p className="mb-3 mt-5 text-center text-[13px] font-medium text-ink-2 first:mt-0">
-                {dayLabel(m.createdAt, tz)}
+                {dayLabel(m.createdAt, tz, t, lang)}
               </p>
             )}
             <div className={cn("flex flex-col", m.mine ? "items-end" : "items-start")}>
@@ -126,17 +134,17 @@ function Timeline({ messages, emptyText }: { messages: ChatMessage[]; emptyText:
                             <FileText className="size-4 shrink-0 text-icon" aria-hidden="true" />
                             {item.data?.id ? (
                               <Link href={`/creator/requests/${item.data.id}`} className="truncate underline underline-offset-[3px]">
-                                {item.data?.title || "A request"}
+                                {item.data?.title || t("A request")}
                               </Link>
                             ) : (
-                              <span className="truncate">{item.data?.title || "A request"}</span>
+                              <span className="truncate">{item.data?.title || t("A request")}</span>
                             )}
                           </>
                         ) : (
                           <>
                             {/* No thumbnail here: previews stay out of the chat */}
                             <ImageIcon className="size-4 shrink-0 text-icon" aria-hidden="true" />
-                            <span className="truncate">{item.data?.originalName || "A file"}</span>
+                            <span className="truncate">{item.data?.originalName || t("A file")}</span>
                           </>
                         )}
                       </li>
@@ -145,7 +153,7 @@ function Timeline({ messages, emptyText }: { messages: ChatMessage[]; emptyText:
                 )}
               </div>
               <p className={cn("mt-1 text-[13px]", m.failed ? "text-late" : "text-ink-2")}>
-                {m.failed ? "Didn't send" : m.pending ? "Sending…" : `${senderName(m)} · ${timeOf(m.createdAt, tz)}`}
+                {m.failed ? t("Didn't send") : m.pending ? t("Sending…") : `${senderName(m, t)} · ${timeOf(m.createdAt, tz)}`}
               </p>
             </div>
           </li>
@@ -176,6 +184,7 @@ function Composer({
   placeholder: string;
   docked?: boolean;
 }) {
+  const { t } = useLang();
   const form = (
     <form
       className={cn(
@@ -225,7 +234,7 @@ function Composer({
           disabled={!value.trim()}
         >
           <Send />
-          Send
+          {t("Send")}
         </Button>
       </div>
     </form>
@@ -236,6 +245,7 @@ function Composer({
 export default function CreatorMessagesPage() {
   const router = useRouter();
   const tz = useViewerTimeZone();
+  const { t, lang } = useLang();
   const desktop = useDesktop();
   const [view, setView] = useState<"team" | "requests">("team");
   const [teamLoading, setTeamLoading] = useState(true);
@@ -429,7 +439,7 @@ export default function CreatorMessagesPage() {
     } catch {
       setTeamMessages((prev) => prev.map((m) => (m.id === temp ? { ...m, pending: false, failed: true } : m)));
       setDraft((d) => d || text);
-      toast.error("Your message didn't send. It's back in the box: check your connection and send it again.");
+      toast.error(t("Your message didn't send. It's back in the box: check your connection and send it again."));
     }
   };
 
@@ -455,7 +465,7 @@ export default function CreatorMessagesPage() {
     } catch {
       mark({ pending: false, failed: true });
       setDraft((d) => d || text);
-      toast.error("Your message didn't send. It's back in the box: check your connection and send it again.");
+      toast.error(t("Your message didn't send. It's back in the box: check your connection and send it again."));
     }
   };
 
@@ -470,24 +480,27 @@ export default function CreatorMessagesPage() {
 
   const lastFromTeam = [...teamMessages].reverse().find((m) => !m.mine);
   const teamLede = lastFromTeam
-    ? `Your conversation with your team. ${lastFromTeam.from || "Your team"} last wrote ${formatDay(lastFromTeam.createdAt, tz)}.`
-    : "Your conversation with your team. Ask anything, any time.";
+    ? t("Your conversation with your team. {name} last wrote {day}.", {
+        name: lastFromTeam.from || t("Your team"),
+        day: formatDay(lastFromTeam.createdAt, tz, lang),
+      })
+    : t("Your conversation with your team. Ask anything, any time.");
 
-  const teamEmpty = "No messages yet. Write to your team below; they usually reply the same day.";
-  const threadEmpty = "No messages about this request yet. Ask anything below.";
+  const teamEmpty = t("No messages yet. Write to your team below; they usually reply the same day.");
+  const threadEmpty = t("No messages about this request yet. Ask anything below.");
 
   const teamState = teamLoading ? (
-    <div className="mt-5 space-y-3" role="status" aria-label="Loading messages">
+    <div className="mt-5 space-y-3" role="status" aria-label={t("Loading messages")}>
       <Skeleton className="h-16 w-3/4" />
       <Skeleton className="ml-auto h-12 w-2/3" />
       <Skeleton className="h-20 w-4/5" />
     </div>
   ) : teamFailed ? (
     <div className="mt-5 rounded-[10px] bg-tile p-4">
-      <p className="text-[15px]">Your messages didn&apos;t load. Check your connection, then try again.</p>
+      <p className="text-[15px]">{t("Your messages didn't load. Check your connection, then try again.")}</p>
       <Button variant="outline" className="mt-3 h-11 md:h-9" onClick={() => { setTeamLoading(true); fetchTeam(); }}>
         <RefreshCw aria-hidden="true" />
-        Try again
+        {t("Try again")}
       </Button>
     </div>
   ) : null;
@@ -497,48 +510,52 @@ export default function CreatorMessagesPage() {
     const lastTeam = teamMessages.at(-1);
     return (
       <div className="px-6 pt-10">
-        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.01em]">Messages</h1>
+        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.01em]">{t("Messages")}</h1>
         <p className="mt-1 text-[15px] leading-normal text-ink-2">
-          Your team, and notes on each request. Enter sends; Shift+Enter adds a new line.
+          {t("Your team, and notes on each request. Enter sends; Shift+Enter adds a new line.")}
         </p>
 
         <div className="mt-6 grid h-[calc(100dvh-11rem)] min-h-[480px] grid-cols-[minmax(260px,320px)_minmax(0,1fr)] overflow-hidden rounded-[10px] border border-line">
-          <nav aria-label="Conversations" className="flex min-h-0 flex-col border-r border-line bg-tile">
+          <nav aria-label={t("Conversations")} className="flex min-h-0 flex-col border-r border-line bg-tile">
             <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
               <li>
                 <ConversationItem
                   current={view === "team"}
                   onClick={openTeam}
                   icon={<Users className="size-4 text-icon" aria-hidden="true" />}
-                  title="Your team"
-                  preview={lastTeam ? `${senderName(lastTeam)}: ${lastTeam.content}` : "No messages yet"}
-                  when={lastTeam ? formatDay(lastTeam.createdAt, tz) : undefined}
+                  title={t("Your team")}
+                  preview={lastTeam ? `${senderName(lastTeam, t)}: ${lastTeam.content}` : t("No messages yet")}
+                  when={lastTeam ? formatDay(lastTeam.createdAt, tz, lang) : undefined}
                 />
               </li>
               <li aria-hidden="true" className="px-3 pb-1 pt-3 text-[13px] font-medium text-ink-2">
-                About a request
+                {t("About a request")}
               </li>
               {threadsLoading ? (
-                <li className="space-y-2 px-1" role="status" aria-label="Loading requests">
+                <li className="space-y-2 px-1" role="status" aria-label={t("Loading requests")}>
                   <Skeleton className="h-14 w-full" />
                   <Skeleton className="h-14 w-full" />
                 </li>
               ) : threads.length === 0 ? (
                 <li className="px-3 py-2 text-[14px] leading-normal text-ink-2">
-                  No open requests. When your team sends one, you can write about it here.
+                  {t("No open requests. When your team sends one, you can write about it here.")}
                 </li>
               ) : (
-                threads.map((t) => {
-                  const last = t.messages.at(-1);
+                threads.map((th) => {
+                  const last = th.messages.at(-1);
                   return (
-                    <li key={t.id}>
+                    <li key={th.id}>
                       <ConversationItem
-                        current={view === "requests" && selectedId === t.id}
-                        onClick={() => openThread(t.id)}
+                        current={view === "requests" && selectedId === th.id}
+                        onClick={() => openThread(th.id)}
                         icon={<FileText className="size-4 text-icon" aria-hidden="true" />}
-                        title={t.title}
-                        preview={last ? `${senderName(last)}: ${last.content}` : `${STATUS_WORD[t.status] || "Open"} · no messages yet`}
-                        when={last ? formatDay(last.createdAt, tz) : undefined}
+                        title={th.title}
+                        preview={
+                          last
+                            ? `${senderName(last, t)}: ${last.content}`
+                            : t("{status} · no messages yet", { status: statusOf(th.status, t, lang) })
+                        }
+                        when={last ? formatDay(last.createdAt, tz, lang) : undefined}
                       />
                     </li>
                   );
@@ -551,19 +568,19 @@ export default function CreatorMessagesPage() {
             <header className="flex min-h-16 items-center gap-3 border-b border-line px-5 py-3">
               <div className="min-w-0 flex-1">
                 <h2 id="thread-h" className="truncate text-[17px] font-semibold leading-snug">
-                  {view === "team" ? "Your team" : selected ? selected.title : "About a request"}
+                  {view === "team" ? t("Your team") : selected ? selected.title : t("About a request")}
                 </h2>
                 <p className="truncate text-[14px] text-ink-2">
                   {view === "team"
                     ? teamLede
                     : selected
-                      ? STATUS_WORD[selected.status] || "Open"
-                      : "Choose a request on the left."}
+                      ? statusOf(selected.status, t, lang)
+                      : t("Choose a request on the left.")}
                 </p>
               </div>
               {view === "requests" && selected && (
                 <Button asChild variant="outline" className="shrink-0">
-                  <Link href={`/creator/requests/${selected.id}`}>Open the request</Link>
+                  <Link href={`/creator/requests/${selected.id}`}>{t("Open the request")}</Link>
                 </Button>
               )}
             </header>
@@ -577,7 +594,7 @@ export default function CreatorMessagesPage() {
             </div>
 
             {view === "team" && !teamLoading && !teamFailed && (
-              <Composer docked value={draft} onChange={setDraft} onSend={sendTeam} placeholder="Message your team" />
+              <Composer docked value={draft} onChange={setDraft} onSend={sendTeam} placeholder={t("Message your team")} />
             )}
             {view === "requests" && selected && (
               <Composer
@@ -586,7 +603,7 @@ export default function CreatorMessagesPage() {
                 onChange={setDraft}
                 onSend={sendRequest}
                
-                placeholder="Message your team about this request"
+                placeholder={t("Message your team about this request")}
               />
             )}
           </section>
@@ -608,20 +625,20 @@ export default function CreatorMessagesPage() {
     <div className="px-4 pt-5">
       {!inThread && (
         <>
-          <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.01em]">Messages</h1>
+          <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.01em]">{t("Messages")}</h1>
           <p className="mt-1 text-[15px] leading-normal text-ink-2">
-            {view === "team" ? teamLede : "Notes on each request, between you and your team."}
+            {view === "team" ? teamLede : t("Notes on each request, between you and your team.")}
           </p>
         </>
       )}
 
       {/* Held under the top bar, so switching never means scrolling back up a long conversation */}
       <div className={cn("sticky top-14 z-20 -mx-4 bg-ground px-4 pb-2 pt-2", inThread ? "-mt-3" : "mt-2")}>
-        <div className="inline-flex rounded-[var(--tw-r-ctl)] bg-well p-1" role="group" aria-label="Conversations">
+        <div className="inline-flex rounded-[var(--tw-r-ctl)] bg-well p-1" role="group" aria-label={t("Conversations")}>
           {(
             [
-              ["team", "Your team"],
-              ["requests", "About a request"],
+              ["team", t("Your team")],
+              ["requests", t("About a request")],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -649,13 +666,13 @@ export default function CreatorMessagesPage() {
             className="-ml-1 mt-1 inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-[15px] text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-ring"
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
-            All requests
+            {t("All requests")}
           </button>
           <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.01em]">{selected.title}</h1>
           <p className="mt-1 text-[15px] text-ink-2">
-            {STATUS_WORD[selected.status] || "Open"} ·{" "}
+            {statusOf(selected.status, t, lang)} ·{" "}
             <Link href={`/creator/requests/${selected.id}`} className="text-ink underline underline-offset-[3px]">
-              Open the request
+              {t("Open the request")}
             </Link>
           </p>
         </>
@@ -665,41 +682,41 @@ export default function CreatorMessagesPage() {
         (teamState ?? (
           <>
             <Timeline messages={teamMessages} emptyText={teamEmpty} />
-            <Composer value={draft} onChange={setDraft} onSend={sendTeam} placeholder="Message your team" />
+            <Composer value={draft} onChange={setDraft} onSend={sendTeam} placeholder={t("Message your team")} />
           </>
         ))}
 
       {view === "requests" && !selected && (
-        <section aria-label="Requests" className="mt-5">
+        <section aria-label={t("Requests")} className="mt-5">
           {threadsLoading ? (
-            <div className="space-y-2" role="status" aria-label="Loading requests">
+            <div className="space-y-2" role="status" aria-label={t("Loading requests")}>
               <Skeleton className="h-[72px] w-full" />
               <Skeleton className="h-[72px] w-full" />
             </div>
           ) : threads.length === 0 ? (
             <p className="text-[15px] leading-normal text-ink-2">
-              No open requests. When your team sends one, you can write about it here.
+              {t("No open requests. When your team sends one, you can write about it here.")}
             </p>
           ) : (
             <ul className="space-y-2">
-              {threads.map((t) => {
-                const last = t.messages.at(-1);
+              {threads.map((th) => {
+                const last = th.messages.at(-1);
                 return (
-                  <li key={t.id}>
+                  <li key={th.id}>
                     <button
                       type="button"
-                      onClick={() => setSelectedId(t.id)}
+                      onClick={() => setSelectedId(th.id)}
                       className="flex w-full items-center gap-3 rounded-[10px] bg-tile p-4 text-left transition-colors hover:bg-tile-hi focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[16px] font-semibold">{t.title}</span>
+                        <span className="block truncate text-[16px] font-semibold">{th.title}</span>
                         <span className="mt-0.5 block truncate text-[14px] text-ink-2">
                           {last
-                            ? `${senderName(last)}: ${last.content}`
-                            : `${STATUS_WORD[t.status] || "Open"} · no messages yet`}
+                            ? `${senderName(last, t)}: ${last.content}`
+                            : t("{status} · no messages yet", { status: statusOf(th.status, t, lang) })}
                         </span>
                       </span>
-                      {last && <span className="shrink-0 text-[13px] text-ink-2">{formatDay(last.createdAt, tz)}</span>}
+                      {last && <span className="shrink-0 text-[13px] text-ink-2">{formatDay(last.createdAt, tz, lang)}</span>}
                       <ChevronRight className="size-4 shrink-0 text-icon" aria-hidden="true" />
                     </button>
                   </li>
@@ -719,7 +736,7 @@ export default function CreatorMessagesPage() {
             onSend={sendRequest}
            
             // One line beside Send on a phone
-            placeholder="Message about this request"
+            placeholder={t("Message about this request")}
           />
         </>
       )}

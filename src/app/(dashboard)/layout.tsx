@@ -9,6 +9,7 @@ import { StaffTimeZoneSync } from "@/components/dates/staff-timezone-sync";
 import { staffTimeZone } from "@/lib/due-server";
 import { db } from "@/lib/db";
 import { StaffMeProvider, type StaffMe } from "@/components/layout/staff-me";
+import { LanguageProvider } from "@/components/i18n/language-provider";
 
 export default async function DashboardLayout({
   children,
@@ -35,13 +36,16 @@ export default async function DashboardLayout({
     : null;
 
   return (
-    <AccessProvider value={toClientAccess(access)}>
-      <ViewerTimeZoneProvider value={viewerTz}>
-        <StaffTimeZoneSync current={viewerTz} />
-        <StaffMeProvider value={me}>
-          <DashboardLayoutClient>{children}</DashboardLayoutClient>
-        </StaffMeProvider>
-      </ViewerTimeZoneProvider>
-    </AccessProvider>
+    // Staff screens stay English, also where they share a component with creators
+    <LanguageProvider initial="en" pinned>
+      <AccessProvider value={toClientAccess(access)}>
+        <ViewerTimeZoneProvider value={viewerTz}>
+          <StaffTimeZoneSync current={viewerTz} />
+          <StaffMeProvider value={me}>
+            <DashboardLayoutClient>{children}</DashboardLayoutClient>
+          </StaffMeProvider>
+        </ViewerTimeZoneProvider>
+      </AccessProvider>
+    </LanguageProvider>
   );
 }

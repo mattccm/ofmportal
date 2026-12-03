@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, ArrowLeft, CheckCircle, XCircle, Eye, EyeOff } from "lucide-react";
+import { useLang } from "@/components/i18n/language-provider";
 
 function ResetPasswordForm() {
+  const { t } = useLang();
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
@@ -19,6 +21,7 @@ function ResetPasswordForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [validating, setValidating] = useState(!!token);
+  // Errors stay English as the server and this page write them; shown through t()
   const [error, setError] = useState("");
   const [validationError, setValidationError] = useState("");
   const [success, setSuccess] = useState(false);
@@ -95,7 +98,7 @@ function ResetPasswordForm() {
     return (
       <div className="flex flex-col items-center justify-center space-y-4 py-8">
         <Loader2 className="h-8 w-8 animate-spin text-ink-2" />
-        <p className="text-muted-foreground">Validating reset link...</p>
+        <p className="text-muted-foreground">{t("Validating reset link...")}</p>
       </div>
     );
   }
@@ -108,17 +111,17 @@ function ResetPasswordForm() {
             <XCircle className="h-8 w-8 text-red-600 dark:text-red-400" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Invalid reset link
+            {t("Invalid reset link")}
           </h1>
           <p className="text-muted-foreground max-w-sm">
-            {tokenError}. Please request a new password reset.
+            {t("{reason}. Please request a new password reset.", { reason: t(tokenError) })}
           </p>
         </div>
 
         <div className="flex flex-col gap-3">
           <Link href="/forgot-password">
             <Button className="w-full h-12 text-base">
-              Request new reset link
+              {t("Request new reset link")}
             </Button>
           </Link>
           <Link
@@ -126,7 +129,7 @@ function ResetPasswordForm() {
             className="flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to sign in
+            {t("Back to sign in")}
           </Link>
         </div>
       </div>
@@ -141,16 +144,16 @@ function ResetPasswordForm() {
             <CheckCircle className="h-8 w-8 text-success" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Password reset!
+            {t("Password reset!")}
           </h1>
           <p className="text-muted-foreground max-w-sm">
-            Your password has been reset. Taking you to sign in...
+            {t("Your password has been reset. Taking you to sign in...")}
           </p>
         </div>
 
         <Link href="/login">
           <Button className="w-full h-12 text-base">
-            Sign in now
+            {t("Sign in now")}
           </Button>
         </Link>
       </div>
@@ -162,10 +165,12 @@ function ResetPasswordForm() {
       {/* Header */}
       <div className="space-y-2">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Reset your password
+          {t("Reset your password")}
         </h1>
         <p className="text-muted-foreground">
-          {userName ? `Hi ${userName}, enter` : "Enter"} your new password below
+          {userName
+            ? t("Hi {name}, enter your new password below", { name: userName })
+            : t("Enter your new password below")}
         </p>
       </div>
 
@@ -173,27 +178,27 @@ function ResetPasswordForm() {
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
           <div className="p-4 rounded-xl bg-red-50 border border-red-200 dark:bg-red-900/20 dark:border-red-800">
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+            <p className="text-sm text-red-600 dark:text-red-400">{t(error)}</p>
           </div>
         )}
 
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="password" className="text-sm font-medium">
-              New password
+              {t("New password")}
             </Label>
             <div className="relative">
               <Input
                 id="password"
                 type={showPassword ? "text" : "password"}
-                placeholder="Enter new password"
+                placeholder={t("Enter new password")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 disabled={loading}
                 className="h-12 px-4 pr-12 "
               />
-              <button aria-label={showPassword ? "Hide password" : "Show password"}
+              <button aria-label={t(showPassword ? "Hide password" : "Show password")}
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
@@ -202,18 +207,18 @@ function ResetPasswordForm() {
               </button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Must be at least 8 characters
+              {t("Must be at least 8 characters")}
             </p>
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="confirmPassword" className="text-sm font-medium">
-              Confirm password
+              {t("Confirm password")}
             </Label>
             <Input
               id="confirmPassword"
               type={showPassword ? "text" : "password"}
-              placeholder="Confirm new password"
+              placeholder={t("Confirm new password")}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
@@ -231,7 +236,7 @@ function ResetPasswordForm() {
           {loading ? (
             <Loader2 className="h-5 w-5 animate-spin" />
           ) : (
-            "Reset password"
+            t("Reset password")
           )}
         </Button>
       </form>
@@ -243,7 +248,7 @@ function ResetPasswordForm() {
           className="flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to sign in
+          {t("Back to sign in")}
         </Link>
       </div>
     </div>
@@ -251,10 +256,12 @@ function ResetPasswordForm() {
 }
 
 function ResetPasswordFallback() {
+  const { t } = useLang();
   return (
     <div className="flex flex-col items-center justify-center space-y-4 py-8">
       <Loader2 className="h-8 w-8 animate-spin text-ink-2" />
-      <p className="text-muted-foreground">Loading...</p>
+      <p className="text-muted-foreground">{t("Loading...")}</p>
+
     </div>
   );
 }

@@ -25,6 +25,9 @@ import { compressAvatarImage, validateAvatarFile } from "@/lib/avatar";
 import { clearCreatorCookie } from "@/lib/creator-cookies";
 import { DeviceNotifications } from "@/components/notifications/device-notifications";
 import { CreatorTwoStep } from "@/components/portal/creator-two-step";
+import { useLang } from "@/components/i18n/language-provider";
+import { LanguagePicker } from "@/components/i18n/language-picker";
+import { translator, type Lang } from "@/lib/i18n";
 
 const TIMEZONES = [
   // UTC-12 to UTC-8
@@ -104,6 +107,7 @@ const TIMEZONES = [
 export default function CreatorSettingsPage() {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
+  const { t } = useLang();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [loading, setLoading] = useState(true);
@@ -172,7 +176,7 @@ export default function CreatorSettingsPage() {
 
     const validation = validateAvatarFile(file);
     if (!validation.valid) {
-      toast.error(validation.error || "Invalid image");
+      toast.error(validation.error ? t(validation.error) : t("Invalid image"));
       return;
     }
 
@@ -183,7 +187,7 @@ export default function CreatorSettingsPage() {
       const compressed = await compressAvatarImage(file);
       setPreviewImage(compressed);
     } catch {
-      toast.error("That photo couldn't be read. Try a JPG or PNG.");
+      toast.error(t("That photo couldn't be read. Try a JPG or PNG."));
     }
   };
 
@@ -207,19 +211,19 @@ export default function CreatorSettingsPage() {
 
       if (!response.ok) {
         if (response.status === 413) {
-          throw new Error("That image is too large — please choose a smaller one");
+          throw new Error(t("That image is too large — please choose a smaller one"));
         }
         // A 400 names the problem (e.g. a phone number without its country code)
         const body = await response.json().catch(() => null);
-        throw new Error(response.status === 400 && body?.error ? body.error : "Your profile didn't save. Try again.");
+        throw new Error(response.status === 400 && body?.error ? t(body.error) : t("Your profile didn't save. Try again."));
       }
 
       // Update local storage
       localStorage.setItem("creatorName", name);
 
-      toast.success("Profile saved");
+      toast.success(t("Profile saved"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Your profile didn't save. Try again.");
+      toast.error(error instanceof Error ? error.message : t("Your profile didn't save. Try again."));
     } finally {
       setSaving(false);
     }
@@ -227,12 +231,12 @@ export default function CreatorSettingsPage() {
 
   const handleChangePassword = async () => {
     if (newPassword !== confirmPassword) {
-      toast.error("The two new passwords don't match. Type them again.");
+      toast.error(t("The two new passwords don't match. Type them again."));
       return;
     }
 
     if (newPassword.length < 8) {
-      toast.error("Use at least 8 characters for your new password.");
+      toast.error(t("Use at least 8 characters for your new password."));
       return;
     }
 
@@ -253,19 +257,41 @@ export default function CreatorSettingsPage() {
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.error || "Your password didn't change. Check your current password and try again.");
+        throw new Error(error.error ? t(error.error) : t("Your password didn't change. Check your current password and try again."));
       }
 
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
 
-      toast.success("Password changed");
+      toast.success(t("Password changed"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Your password didn't change. Check your current password and try again.");
+      toast.error(error instanceof Error ? error.message : t("Your password didn't change. Check your current password and try again."));
     } finally {
       setSaving(false);
     }
+  };
+
+  // The picker has already switched this device; this saves it on them (their
+  // emails and texts follow it). A throw switches the picker back.
+  const saveLanguage = async (language: Lang) => {
+    try {
+      const response = await fetch("/api/portal/profile", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "x-creator-token": localStorage.getItem("creatorToken") || "",
+        },
+        body: JSON.stringify({ language }),
+      });
+      if (!response.ok) throw new Error("language");
+    } catch (error) {
+      // In the language they had: the picker switches back to it
+      toast.error(t("Couldn't save your language. Try again."));
+      throw error;
+    }
+    // In the language they just picked (this t is still the one before it)
+    toast.success(translator(language)("Language saved"));
   };
 
   const handleSignOut = async () => {
@@ -314,7 +340,7 @@ export default function CreatorSettingsPage() {
 
   if (loading) {
     return (
-      <div className="px-4 pt-5 lg:max-w-[640px] lg:px-6 lg:pt-10" role="status" aria-label="Loading your settings">
+      <div className="px-4 pt-5 lg:max-w-[640px] lg:px-6 lg:pt-10" role="status" aria-label={t("Loading your settings")}>
         <Skeleton className="h-7 w-28" />
         <Skeleton className="mt-6 h-72 w-full" />
         <Skeleton className="mt-6 h-32 w-full" />
@@ -327,12 +353,12 @@ export default function CreatorSettingsPage() {
 
   return (
     <div className="px-4 pt-5 lg:max-w-[640px] lg:px-6 lg:pt-10">
-      <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.01em] lg:text-[26px]">Settings</h1>
-      <p className="mt-1 text-[15px] leading-normal text-ink-2">Your profile, time zone, notifications and sign-in.</p>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.01em] lg:text-[26px]">{t("Settings")}</h1>
+      <p className="mt-1 text-[15px] leading-normal text-ink-2">{t("Your profile, time zone, language, notifications and sign-in.")}</p>
 
       <section aria-labelledby="profile-h" className="mt-6">
         <h2 id="profile-h" className={sectionH}>
-          Profile
+          {t("Profile")}
         </h2>
         <div className={cn(tile, "space-y-5")}>
           <div className="flex items-center gap-4">
@@ -341,7 +367,7 @@ export default function CreatorSettingsPage() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                aria-label="Change your photo"
+                aria-label={t("Change your photo")}
                 className="absolute -bottom-1 -right-1 grid size-9 place-items-center rounded-full bg-tile-hi text-ink outline-2 outline-tile transition-colors after:absolute after:-inset-1 after:content-[''] hover:bg-raised-hi focus-visible:outline-ring"
               >
                 <Camera className="size-4" aria-hidden="true" />
@@ -349,27 +375,27 @@ export default function CreatorSettingsPage() {
               <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageSelect} className="hidden" />
             </div>
             <div className="min-w-0">
-              <p className="text-[15px] font-semibold">Your photo</p>
-              <p className="text-[14px] leading-normal text-ink-2">Only your team sees it. Use the camera button to change it.</p>
+              <p className="text-[15px] font-semibold">{t("Your photo")}</p>
+              <p className="text-[14px] leading-normal text-ink-2">{t("Only your team sees it. Use the camera button to change it.")}</p>
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="name">Name</Label>
-              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" />
+              <Label htmlFor="name">{t("Name")}</Label>
+              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Your name")} autoComplete="name" />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t("Email")}</Label>
               <Input id="email" type="email" value={email} disabled aria-describedby="email-note" />
               <p id="email-note" className="text-[13px] text-ink-2">
-                To change your email, message your team.
+                {t("To change your email, message your team.")}
               </p>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="phone">Phone</Label>
+            <Label htmlFor="phone">{t("Phone")}</Label>
             <Input
               id="phone"
               type="tel"
@@ -380,13 +406,13 @@ export default function CreatorSettingsPage() {
               aria-describedby="phone-hint"
             />
             <p id="phone-hint" className="text-[13px] text-ink-2">
-              Include your country code, so texts reach you wherever you are.
+              {t("Include your country code, so texts reach you wherever you are.")}
             </p>
           </div>
 
           <Button onClick={handleSaveProfile} disabled={saving} className="h-11 md:h-9">
             {saving ? <Loader2 className="animate-spin" /> : <Save />}
-            Save profile
+            {t("Save profile")}
           </Button>
         </div>
       </section>
@@ -395,16 +421,16 @@ export default function CreatorSettingsPage() {
 
       <section aria-labelledby="tz-h" className="mt-8">
         <h2 id="tz-h" className={sectionH}>
-          Time zone
+          {t("Time zone")}
         </h2>
         <div className={tile}>
           <Label htmlFor="tz" className="text-[14px] font-normal text-ink-2">
-            Due dates and times show in this time zone.
+            {t("Due dates and times show in this time zone.")}
           </Label>
           <div className="mt-2 max-w-sm">
             <Select value={timezone} onValueChange={setTimezone}>
               <SelectTrigger id="tz">
-                <SelectValue placeholder="Choose a time zone" />
+                <SelectValue placeholder={t("Choose a time zone")} />
               </SelectTrigger>
               <SelectContent>
                 {TIMEZONES.map((tz) => (
@@ -417,14 +443,26 @@ export default function CreatorSettingsPage() {
           </div>
           <Button onClick={handleSaveProfile} disabled={saving} className="mt-4 h-11 md:h-9" variant="outline">
             {saving ? <Loader2 className="animate-spin" /> : <Save />}
-            Save time zone
+            {t("Save time zone")}
           </Button>
+        </div>
+      </section>
+
+      <section aria-labelledby="lang-h" className="mt-8">
+        <h2 id="lang-h" className={sectionH}>
+          {t("Language")}
+        </h2>
+        <div className={tile}>
+          <p className="text-[14px] leading-normal text-ink-2">
+            {t("Your portal, emails and texts will be in this language.")}
+          </p>
+          <LanguagePicker className="mt-2" onPick={saveLanguage} />
         </div>
       </section>
 
       <section aria-labelledby="look-h" className="mt-8">
         <h2 id="look-h" className={sectionH}>
-          Appearance
+          {t("Appearance")}
         </h2>
         <div className={tile}>
           <ThemeSwitcher theme={theme} setTheme={setTheme} />
@@ -433,7 +471,7 @@ export default function CreatorSettingsPage() {
 
       <section aria-labelledby="notify-h" className="mt-8">
         <h2 id="notify-h" className={sectionH}>
-          Notifications
+          {t("Notifications")}
         </h2>
         <div className={tile}>
           <DeviceNotifications audience="creator" variant="plain" />
@@ -442,7 +480,7 @@ export default function CreatorSettingsPage() {
 
       <section aria-labelledby="two-step-h" className="mt-8">
         <h2 id="two-step-h" className={sectionH}>
-          Two-step sign-in
+          {t("Two-step sign-in")}
         </h2>
         <div className={tile}>
           <CreatorTwoStep />
@@ -451,11 +489,11 @@ export default function CreatorSettingsPage() {
 
       <section aria-labelledby="pw-h" className="mt-8">
         <h2 id="pw-h" className={sectionH}>
-          Password
+          {t("Password")}
         </h2>
         <div className={cn(tile, "space-y-4")}>
           <div className="space-y-1.5">
-            <Label htmlFor="current-password">Current password</Label>
+            <Label htmlFor="current-password">{t("Current password")}</Label>
             <Input
               id="current-password"
               type="password"
@@ -466,7 +504,7 @@ export default function CreatorSettingsPage() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="new-password">New password</Label>
+              <Label htmlFor="new-password">{t("New password")}</Label>
               <Input
                 id="new-password"
                 type="password"
@@ -477,7 +515,7 @@ export default function CreatorSettingsPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="confirm-password">Type it again</Label>
+              <Label htmlFor="confirm-password">{t("Type it again")}</Label>
               <Input
                 id="confirm-password"
                 type="password"
@@ -488,7 +526,7 @@ export default function CreatorSettingsPage() {
             </div>
           </div>
           <p id="pw-rule" className="text-[13px] text-ink-2">
-            At least 8 characters.
+            {t("At least 8 characters.")}
           </p>
           <Button
             onClick={handleChangePassword}
@@ -497,22 +535,22 @@ export default function CreatorSettingsPage() {
             className="h-11 md:h-9"
           >
             {saving ? <Loader2 className="animate-spin" /> : <Lock />}
-            Change password
+            {t("Change password")}
           </Button>
         </div>
       </section>
 
       <section aria-labelledby="out-h" className="mt-8">
         <h2 id="out-h" className={sectionH}>
-          Sign out
+          {t("Sign out")}
         </h2>
         <div className={cn(tile, "flex flex-wrap items-center gap-3")}>
           <p className="min-w-0 flex-1 text-[14px] leading-normal text-ink-2">
-            Signs you out on this device. You&apos;ll need your password to sign in again.
+            {t("Signs you out on this device. You'll need your password to sign in again.")}
           </p>
           <Button onClick={handleSignOut} variant="destructive" className="h-11 md:h-9">
             <LogOut />
-            Sign out
+            {t("Sign out")}
           </Button>
         </div>
       </section>

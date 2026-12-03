@@ -1,5 +1,6 @@
 "use client";
 
+import { LANGS, LANG_NAMES, readLang } from "@/lib/i18n";
 import { useState } from "react";
 import { TimezoneSelector } from "@/components/settings/timezone-selector";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,17 @@ const CONTACT_METHODS = [
 ];
 
 // Fields the viewer's role can't see arrive as null and are neither shown nor sent back
+
+/** The Select's value for "not chosen yet" (a Select item can't be empty) */
+const UNSET_LANG = "unset";
+
+/** "Spanish (Español)", or "Not chosen yet" */
+export function creatorLanguageLabel(lang: string | null | undefined): string {
+  const l = readLang(lang);
+  if (!l) return "Not chosen yet";
+  return l === "en" ? "English" : `Spanish (${LANG_NAMES[l]})`;
+}
+
 interface Creator {
   id: string;
   name: string;
@@ -56,6 +68,8 @@ interface Creator {
   avatar: string | null;
   timezone: string | null;
   preferredContact: string | null;
+  /** "en" | "es", null until chosen; undefined when the role can't see it */
+  language?: string | null;
   inviteStatus: string;
   notes: string | null;
 }
@@ -98,6 +112,7 @@ export function EditCreatorProfileModal({
     phone: creator.phone || "",
     timezone: creator.timezone || "UTC",
     preferredContact: creator.preferredContact || "EMAIL",
+    language: creator.language || UNSET_LANG,
     notes: creator.notes || "",
     avatar: creator.avatar || "",
   });
@@ -130,6 +145,9 @@ export function EditCreatorProfileModal({
           ...(see.phone ? { phone: formData.phone || null } : {}),
           ...(see.location ? { timezone: formData.timezone } : {}),
           ...(see.preferences ? { preferredContact: formData.preferredContact } : {}),
+          ...(see.preferences && creator.language !== undefined
+            ? { language: formData.language === UNSET_LANG ? null : formData.language }
+            : {}),
           ...(see.notes ? { notes: formData.notes || null } : {}),
           avatar: formData.avatar || null,
         }),
@@ -467,6 +485,29 @@ export function EditCreatorProfileModal({
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+            )}
+
+            {/* Their portal, emails and texts */}
+            {see.preferences && creator.language !== undefined && (
+            <div className="space-y-2">
+              <Label htmlFor="creatorLanguage">Language</Label>
+              <Select value={formData.language} onValueChange={(value) => handleInputChange("language", value)}>
+                <SelectTrigger id="creatorLanguage" className="w-full" aria-describedby="creatorLanguage-hint">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={UNSET_LANG}>{creatorLanguageLabel(null)}</SelectItem>
+                  {LANGS.map((l) => (
+                    <SelectItem key={l} value={l}>
+                      {creatorLanguageLabel(l)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p id="creatorLanguage-hint" className="text-xs text-muted-foreground">
+                Their portal, emails and texts. They can change it in their portal&rsquo;s Settings.
+              </p>
             </div>
             )}
           </TabsContent>

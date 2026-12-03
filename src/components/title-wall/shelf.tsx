@@ -4,6 +4,7 @@ import { Children, isValidElement, useCallback, useEffect, useId, useRef, useSta
 import type { KeyboardEvent, ReactNode, Ref } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLang } from "@/components/i18n/language-provider";
 import { isReducedMotion } from "./motion";
 
 export interface ShelfProps {
@@ -49,6 +50,7 @@ export function Shelf({
   headingLevel = "h2",
   className,
 }: ShelfProps) {
+  const { t } = useLang();
   const H = headingLevel;
   const headingId = useId();
   const scroller = useRef<HTMLDivElement>(null);
@@ -120,7 +122,7 @@ export function Shelf({
               className="grid size-9 place-items-center rounded-md border border-ctl text-foreground transition-colors hover:border-ctl-hi hover:bg-tile-hi focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:border-line disabled:text-ink-2 max-sm:size-10"
               onClick={() => page(-1)}
               disabled={edges.start}
-              aria-label={`Previous in ${title}`}
+              aria-label={t("Previous in {title}", { title })}
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
             </button>
@@ -129,7 +131,7 @@ export function Shelf({
               className="grid size-9 place-items-center rounded-md border border-ctl text-foreground transition-colors hover:border-ctl-hi hover:bg-tile-hi focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:border-line disabled:text-ink-2 max-sm:size-10"
               onClick={() => page(1)}
               disabled={edges.end}
-              aria-label={`Next in ${title}`}
+              aria-label={t("Next in {title}", { title })}
             >
               <ChevronRight className="size-4" aria-hidden="true" />
             </button>

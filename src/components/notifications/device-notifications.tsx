@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { isStandalone } from "@/components/portal/phone-setup";
 import { cn } from "@/lib/utils";
+import { useLang } from "@/components/i18n/language-provider";
 
 /**
  * Notifications on this device (Web Push).
@@ -15,6 +16,8 @@ import { cn } from "@/lib/utils";
  * Creators (audience "creator", variant "plain" in their Settings): new
  * requests, reminders and feedback on their phone, turned on or off here as
  * well as on the "Set up your phone" card.
+ * What creators see is in their language (staff screens pin English); the
+ * staff-only words (the prompt and the staff text) are left as plain English.
  */
 
 type Audience = "staff" | "creator";
@@ -59,6 +62,7 @@ export function DeviceNotifications({
   audience?: Audience;
   className?: string;
 }) {
+  const { t } = useLang();
   const [state, setState] = React.useState<State>("loading");
   const [publicKey, setPublicKey] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState<false | "on" | "off" | "test">(false);
@@ -98,13 +102,13 @@ export function DeviceNotifications({
       body: JSON.stringify(audience === "creator" ? { action: "subscribe", subscription: sub.toJSON() } : { subscription: sub.toJSON() }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Notifications didn't turn on");
+    if (!res.ok) throw new Error(data.error ? t(data.error) : t("Notifications didn't turn on"));
     return data as { testSent?: boolean };
   };
 
   const turnOn = async () => {
     if (!publicKey) {
-      toast.error("Notifications aren't set up on the portal yet.");
+      toast.error(t("Notifications aren't set up on the portal yet."));
       return;
     }
     setBusy("on");
@@ -121,9 +125,9 @@ export function DeviceNotifications({
         (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource }));
       const { testSent } = await register(sub);
       setState("on");
-      toast.success(testSent ? "Notifications are on. We just sent one to check." : "Notifications are on for this device.");
+      toast.success(testSent ? t("Notifications are on. We just sent one to check.") : t("Notifications are on for this device."));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Notifications didn't turn on. Try again.");
+      toast.error(e instanceof Error ? e.message : t("Notifications didn't turn on. Try again."));
     } finally {
       setBusy(false);
     }
@@ -138,9 +142,9 @@ export function DeviceNotifications({
         return;
       }
       const { testSent } = await register(sub);
-      toast(testSent ? "Sent. It should arrive in a moment." : "It didn't send. Turn notifications off and on again.");
+      toast(testSent ? t("Sent. It should arrive in a moment.") : t("It didn't send. Turn notifications off and on again."));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "It didn't send. Try again.");
+      toast.error(e instanceof Error ? e.message : t("It didn't send. Try again."));
     } finally {
       setBusy(false);
     }
@@ -158,9 +162,9 @@ export function DeviceNotifications({
         });
       }
       setState("off");
-      toast(audience === "creator" ? "Notifications are off on this phone." : "Notifications are off for this device.");
+      toast(audience === "creator" ? t("Notifications are off on this phone.") : "Notifications are off for this device.");
     } catch {
-      toast.error("That didn't work. Try again.");
+      toast.error(t("That didn't work. Try again."));
     } finally {
       setBusy(false);
     }
@@ -199,13 +203,14 @@ export function DeviceNotifications({
   }
 
   const creatorText: Record<State, string> = {
-    loading: "Checking this phone…",
-    unsupported: "This browser can't show notifications. Open CCM on your phone to turn them on.",
-    "needs-home-screen":
-      "On an iPhone, notifications work in CCM added to your home screen: tap Share, then Add to Home Screen, open it from there, and turn them on here.",
-    blocked: "Notifications are blocked for CCM. Allow them in your phone's settings for CCM (or this browser), then come back.",
-    off: "Off. Turn them on to get a nudge when there's a new request, a reminder or feedback. Nothing private shows on the lock screen.",
-    on: "On for this phone. You'll get a nudge when there's a new request, a reminder or feedback.",
+    loading: t("Checking this phone…"),
+    unsupported: t("This browser can't show notifications. Open CCM on your phone to turn them on."),
+    "needs-home-screen": t(
+      "On an iPhone, notifications work in CCM added to your home screen: tap Share, then Add to Home Screen, open it from there, and turn them on here."
+    ),
+    blocked: t("Notifications are blocked for CCM. Allow them in your phone's settings for CCM (or this browser), then come back."),
+    off: t("Off. Turn them on to get a nudge when there's a new request, a reminder or feedback. Nothing private shows on the lock screen."),
+    on: t("On for this phone. You'll get a nudge when there's a new request, a reminder or feedback."),
   };
   const text: Record<State, string> = audience === "creator" ? creatorText : {
     loading: "Checking this device…",
@@ -222,17 +227,17 @@ export function DeviceNotifications({
       {state === "off" ? (
         <Button className="h-11 md:h-9" onClick={() => void turnOn()} disabled={!!busy}>
           {busy === "on" && <Loader2 className="animate-spin" aria-hidden="true" />}
-          Turn on notifications
+          {t("Turn on notifications")}
         </Button>
       ) : (
         <>
           <Button variant="outline" className="h-11 md:h-9" onClick={() => void sendTest()} disabled={!!busy}>
             {busy === "test" && <Loader2 className="animate-spin" aria-hidden="true" />}
-            Send a test
+            {t("Send a test")}
           </Button>
           <Button variant="ghost" className="h-11 md:h-9" onClick={() => void turnOff()} disabled={!!busy}>
             {busy === "off" && <Loader2 className="animate-spin" aria-hidden="true" />}
-            Turn off
+            {t("Turn off")}
           </Button>
         </>
       )}

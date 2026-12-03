@@ -21,6 +21,8 @@ export interface ComposeCreator {
   hasPhone: boolean;
   preferredContact: "EMAIL" | "SMS" | "BOTH" | null;
   timezone: string | null;
+  /** Their portal's language ("en" | "es"), for the creator previews; null when unset or hidden */
+  language: string | null;
   inviteStatus: string | null;
   /** Their custom-request clause (only for people who can set contracts) */
   customs: Customs | null;
@@ -103,6 +105,7 @@ export async function getComposeData(
         phone: true,
         preferredContact: true,
         timezone: true,
+        language: true,
         inviteStatus: true,
         contract: access.has("creators.contract"),
       },
@@ -162,6 +165,7 @@ export async function getComposeData(
       hasPhone: !!c.phone,
       preferredContact: show.preferences ? c.preferredContact : null,
       timezone: show.location ? c.timezone : null,
+      language: show.preferences ? c.language : null,
       inviteStatus: show.invite ? c.inviteStatus : null,
       customs: access.has("creators.contract") ? readContract(c.contract)?.customs ?? null : null,
     })),

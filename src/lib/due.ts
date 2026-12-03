@@ -15,6 +15,8 @@
  * Client-safe: Intl only, no database.
  */
 
+import { translate, type Lang } from "@/lib/i18n";
+
 /** A calendar day, "YYYY-MM-DD" */
 export type DayKey = string;
 
@@ -243,6 +245,13 @@ const MONTHS_LONG = [
 ];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+// Spanish writes them lower case: "lun 3 ago", "3 de agosto de 2026"
+const MONTHS_LONG_ES = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+const MONTHS_ES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
+const WEEKDAYS_ES = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 
 /** The due day for display: dueOn, or (older rows) dueDate's day in the creator's timezone */
 export function dueDayOf(
@@ -252,19 +261,39 @@ export function dueDayOf(
   return dayKeyOf(r.dueOn ?? null) ?? (r.dueDate ? localDay(r.dueDate, safeTimeZone(creatorTz)) : null);
 }
 
-/** "Mon 3 Aug", with the year when it is not this year ("Mon 3 Aug 2027") */
-export function formatDueDay(day: DayKey, now: Date = new Date()): string {
+/** "Mon 3 Aug", with the year when it is not this year ("Mon 3 Aug 2027"); Spanish "lun 3 ago" */
+export function formatDueDay(day: DayKey, now: Date = new Date(), lang: Lang = "en"): string {
   const [y, m, d] = day.split("-").map(Number);
   const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  const base = `${WEEKDAYS[wd]} ${d} ${MONTHS[m - 1]}`;
+  const base = lang === "es" ? `${WEEKDAYS_ES[wd]} ${d} ${MONTHS_ES[m - 1]}` : `${WEEKDAYS[wd]} ${d} ${MONTHS[m - 1]}`;
   return y === now.getUTCFullYear() ? base : `${base} ${y}`;
 }
 
-/** "August 3, 2026": emails and SMS */
-export function formatDueLong(day: DayKey | null | undefined, fallback = "No due date"): string {
-  if (!day) return fallback;
+/** "August 3, 2026" ("3 de agosto de 2026"): emails and SMS */
+export function formatDueLong(day: DayKey | null | undefined, fallback = "No due date", lang: Lang = "en"): string {
+  if (!day) return lang === "en" ? fallback : translate(lang, fallback);
   const [y, m, d] = day.split("-").map(Number);
-  return `${MONTHS_LONG[m - 1]} ${d}, ${y}`;
+  return lang === "es" ? `${d} de ${MONTHS_LONG_ES[m - 1]} de ${y}` : `${MONTHS_LONG[m - 1]} ${d}, ${y}`;
+}
+
+/**
+ * A due day a sender already wrote in English ("August 3, 2026", "Mon 3 Aug",
+ * "No due date"), in the creator's language. Anything else is left as it is.
+ */
+export function dueTextIn(text: string, lang: Lang): string {
+  if (lang === "en" || !text) return text;
+  const long = text.match(/^([A-Z][a-z]+) (\d{1,2}), (\d{4})$/);
+  if (long) {
+    const m = MONTHS_LONG.indexOf(long[1]);
+    if (m >= 0) return formatDueLong(`${long[3]}-${String(m + 1).padStart(2, "0")}-${long[2].padStart(2, "0")}`, undefined, lang);
+  }
+  const short = text.match(/^(?:[A-Z][a-z]{2} )?(\d{1,2}) ([A-Z][a-z]{2})(?: (\d{4}))?$/);
+  if (short) {
+    const m = MONTHS.indexOf(short[2]);
+    const year = short[3] ? Number(short[3]) : new Date().getUTCFullYear();
+    if (m >= 0) return formatDueDay(`${year}-${String(m + 1).padStart(2, "0")}-${short[1].padStart(2, "0")}`, undefined, lang);
+  }
+  return translate(lang, text);
 }
 
 /** "Buenos Aires" from "America/Argentina/Buenos_Aires" */
@@ -292,9 +321,10 @@ export function cleanBrowserTimeZone(tz: unknown): string | null {
 export function dueLong(
   r: { dueOn?: Date | string | null; dueDate?: Date | string | null },
   fallback = "No due date",
-  creatorTz?: string | null
+  creatorTz?: string | null,
+  lang: Lang = "en"
 ): string {
-  return formatDueLong(dueDayOf(r, creatorTz), fallback);
+  return formatDueLong(dueDayOf(r, creatorTz), fallback, lang);
 }
 
 /**

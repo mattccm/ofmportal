@@ -12,6 +12,9 @@ import { toast } from "sonner";
 import { BRAND } from "@/lib/brand";
 import { storeCreatorSession, clearSignedOutFlag } from "@/lib/remember-token";
 import { setCreatorCookie } from "@/lib/creator-cookies";
+import { rich, useLang } from "@/components/i18n/language-provider";
+import { LanguagePicker } from "@/components/i18n/language-picker";
+import { readLang, type T } from "@/lib/i18n";
 
 interface Creator {
   id: string;
@@ -28,11 +31,11 @@ interface CreatorSessionPayload {
   onboardingCompleted?: boolean;
 }
 
-const passwordRequirements = [
-  { label: "At least 8 characters", test: (p: string) => p.length >= 8 },
-  { label: "One uppercase letter", test: (p: string) => /[A-Z]/.test(p) },
-  { label: "One lowercase letter", test: (p: string) => /[a-z]/.test(p) },
-  { label: "One number", test: (p: string) => /[0-9]/.test(p) },
+const passwordRequirements = (t: T) => [
+  { label: t("At least 8 characters"), test: (p: string) => p.length >= 8 },
+  { label: t("One uppercase letter"), test: (p: string) => /[A-Z]/.test(p) },
+  { label: t("One lowercase letter"), test: (p: string) => /[a-z]/.test(p) },
+  { label: t("One number"), test: (p: string) => /[0-9]/.test(p) },
 ];
 
 const inputClass = "h-12 text-base";
@@ -75,14 +78,18 @@ async function signInCreator(session: CreatorSessionPayload): Promise<string> {
 function BrandHeader({ title, subtitle }: { title: string; subtitle?: React.ReactNode }) {
   return (
     <div className="space-y-5">
-      <Image
-        src={BRAND.logoPath}
-        alt={BRAND.name}
-        width={40}
-        height={40}
-        className="size-10 object-contain invert"
-        priority
-      />
+      {/* Their language, from the first page they see (saved on them once they're in) */}
+      <div className="flex items-center justify-between gap-3">
+        <Image
+          src={BRAND.logoPath}
+          alt={BRAND.name}
+          width={40}
+          height={40}
+          className="size-10 object-contain invert"
+          priority
+        />
+        <LanguagePicker size="sm" />
+      </div>
       <div className="space-y-2">
         <h1 className="text-[30px] font-extrabold leading-[1.05] tracking-[-0.03em] text-balance text-ink">{title}</h1>
         {subtitle && <p className="text-[15px] leading-normal text-ink-2">{subtitle}</p>}
@@ -120,6 +127,8 @@ export default function PortalSetupPage({
 }) {
   const { token } = use(params);
   const router = useRouter();
+  const { t, lang, setLang } = useLang();
+  const requirements = passwordRequirements(t);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [creator, setCreator] = useState<Creator | null>(null);
@@ -146,6 +155,9 @@ export default function PortalSetupPage({
         }
 
         setCreator(data);
+        // The language their team chose for them, until they pick another here
+        const chosen = readLang(data.language);
+        if (chosen) setLang(chosen);
       } catch {
         setError({ reason: "network", text: "We couldn't check this invite. Check your connection and reload the page." });
       } finally {
@@ -154,19 +166,19 @@ export default function PortalSetupPage({
     }
 
     verifyToken();
-  }, [token]);
+  }, [token, setLang]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (formData.password !== formData.confirmPassword) {
-      toast.error("The two passwords don't match. Type them again.");
+      toast.error(t("The two passwords don't match. Type them again."));
       return;
     }
 
-    const failedReqs = passwordRequirements.filter((req) => !req.test(formData.password));
+    const failedReqs = requirements.filter((req) => !req.test(formData.password));
     if (failedReqs.length > 0) {
-      toast.error("Your password needs everything in the list under it.");
+      toast.error(t("Your password needs everything in the list under it."));
       return;
     }
 
@@ -180,13 +192,14 @@ export default function PortalSetupPage({
           token,
           password: formData.password,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          language: lang,
         }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        toast.error(data.error || "Setup failed");
+        toast.error(data.error ? t(data.error) : t("Setup failed"));
         setSubmitting(false);
         return;
       }
@@ -194,16 +207,16 @@ export default function PortalSetupPage({
       const session = data.session as CreatorSessionPayload | null | undefined;
       if (session?.token) {
         const next = await signInCreator(session);
-        toast.success("You're all set");
+        toast.success(t("You're all set"));
         router.push(next);
         return;
       }
 
       // No session (e.g. access paused): fall back to signing in manually
-      toast.success("You're all set. Please sign in.");
+      toast.success(t("You're all set. Please sign in."));
       router.push(`/login?email=${encodeURIComponent(creator!.email)}`);
     } catch {
-      toast.error("Couldn't finish setting up your account. Please try again.");
+      toast.error(t("Couldn't finish setting up your account. Please try again."));
       setSubmitting(false);
     }
   };
@@ -213,7 +226,7 @@ export default function PortalSetupPage({
       <SetupFrame>
         <div className="flex flex-col items-center gap-3 py-8 text-center">
           <Loader2 className="size-8 animate-spin text-icon motion-reduce:animate-none" aria-hidden="true" />
-          <p className="text-[15px] text-ink-2">Checking your invite…</p>
+          <p className="text-[15px] text-ink-2">{t("Checking your invite…")}</p>
         </div>
       </SetupFrame>
     );
@@ -226,28 +239,29 @@ export default function PortalSetupPage({
         <BrandHeader
           title={
             error.reason === "expired"
-              ? "This invite link has expired"
+              ? t("This invite link has expired")
               : error.reason === "network"
-                ? "We couldn't check this invite"
-                : "This invite link no longer works"
+                ? t("We couldn't check this invite")
+                : t("This invite link no longer works")
           }
         />
         <div className="flex gap-3 rounded-[var(--tw-r-ctl)] bg-well p-3.5">
           <Icon className="mt-0.5 size-4 shrink-0 text-icon" aria-hidden="true" />
-          <p className="text-[15px] text-ink">{error.text}</p>
+          {/* English from the server or below; translated here so the picker switches it too */}
+          <p className="text-[15px] text-ink">{t(error.text)}</p>
         </div>
         {error.reason !== "network" && (
           <p className="text-[15px] leading-normal text-ink-2">
-            Ask your team for a new link.
+            {t("Ask your team for a new link.")}
           </p>
         )}
         <p className="text-[15px] text-ink-2">
-          Already set up your account?{" "}
+          {t("Already set up your account?")}{" "}
           <Link
             href="/login"
             className="font-medium text-ink underline decoration-ctl-hi underline-offset-[3px] hover:decoration-ink"
           >
-            Sign in
+            {t("Sign in")}
           </Link>
         </p>
       </SetupFrame>
@@ -257,19 +271,17 @@ export default function PortalSetupPage({
   return (
     <SetupFrame>
       <BrandHeader
-        title={`Set up your ${BRAND.name} account`}
-        subtitle={
-          <>
-            Hi {creator?.name}. Create a password to start sharing content with{" "}
-            <strong className="text-foreground">{creator?.agencyName}</strong>.
-          </>
-        }
+        title={t("Set up your {brand} account", { brand: BRAND.name })}
+        subtitle={rich(t("Hi {name}. Create a password to start sharing content with {agency}."), {
+          name: creator?.name,
+          agency: <strong className="text-foreground">{creator?.agencyName}</strong>,
+        })}
       />
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="email" className="text-sm font-medium">
-            Email address
+            {t("Email address")}
           </Label>
           <Input
             id="email"
@@ -284,13 +296,13 @@ export default function PortalSetupPage({
 
         <div className="space-y-2">
           <Label htmlFor="password" className="text-sm font-medium">
-            Create password
+            {t("Create password")}
           </Label>
           <Input
             id="password"
             type="password"
             autoComplete="new-password"
-            placeholder="Create a secure password"
+            placeholder={t("Create a secure password")}
             value={formData.password}
             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
             required
@@ -298,7 +310,7 @@ export default function PortalSetupPage({
             className={inputClass}
           />
           <ul className="mt-2 space-y-1">
-            {passwordRequirements.map((req) => {
+            {requirements.map((req) => {
               const met = !!formData.password && req.test(formData.password);
               return (
                 <li
@@ -319,13 +331,13 @@ export default function PortalSetupPage({
 
         <div className="space-y-2">
           <Label htmlFor="confirmPassword" className="text-sm font-medium">
-            Confirm password
+            {t("Confirm password")}
           </Label>
           <Input
             id="confirmPassword"
             type="password"
             autoComplete="new-password"
-            placeholder="Confirm your password"
+            placeholder={t("Confirm your password")}
             value={formData.confirmPassword}
             onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
             required
@@ -341,12 +353,12 @@ export default function PortalSetupPage({
               {formData.password === formData.confirmPassword ? (
                 <>
                   <Check className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Passwords match
+                  {t("Passwords match")}
                 </>
               ) : (
                 <>
                   <X className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Passwords do not match
+                  {t("Passwords do not match")}
                 </>
               )}
             </div>
@@ -359,7 +371,7 @@ export default function PortalSetupPage({
           className="h-12 w-full text-base font-semibold"
         >
           {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {submitting ? "Setting up…" : "Create account and sign in"}
+          {submitting ? t("Setting up…") : t("Create account and sign in")}
         </Button>
       </form>
     </SetupFrame>

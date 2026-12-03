@@ -36,6 +36,9 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import { useAccess } from "@/lib/access/client";
+import { useLang } from "@/components/i18n/language-provider";
+import { dateFnsLocale } from "@/lib/i18n/date-fns";
+import type { T } from "@/lib/i18n";
 
 export interface PreviewFile {
   id: string;
@@ -71,14 +74,14 @@ function getFileIcon(mimeType: string) {
   return <File className="h-5 w-5" />;
 }
 
-function getStatusBadge(status?: string) {
+function getStatusBadge(status: string | undefined, t: T) {
   switch (status) {
     case "PENDING":
-      return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">Pending</Badge>;
+      return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">{t("Pending")}</Badge>;
     case "APPROVED":
-      return <Badge variant="outline" className="bg-success/10 text-success border-success/30">Approved</Badge>;
+      return <Badge variant="outline" className="bg-success/10 text-success border-success/30">{t("Approved")}</Badge>;
     case "REJECTED":
-      return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">Rejected</Badge>;
+      return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">{t("Rejected")}</Badge>;
     default:
       return null;
   }
@@ -92,6 +95,7 @@ export function FilePreviewModal({
   onDownload,
   onShare,
 }: FilePreviewModalProps) {
+  const { t, lang } = useLang();
   // Staff roles decide downloads and links. Outside the staff app (the
   // creator portal has no AccessProvider) everything stays as it was.
   const { ready: staff, can } = useAccess();
@@ -228,9 +232,9 @@ export function FilePreviewModal({
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      toast.success("Download started");
+      toast.success(t("Download started"));
     }
-  }, [canDownload, currentFile, onDownload]);
+  }, [canDownload, currentFile, onDownload, t]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -287,13 +291,13 @@ export function FilePreviewModal({
       try {
         await navigator.clipboard.writeText(currentFile.url);
         setCopiedLink(true);
-        toast.success("Link copied to clipboard");
+        toast.success(t("Link copied to clipboard"));
         setTimeout(() => setCopiedLink(false), 2000);
       } catch {
-        toast.error("Failed to copy link");
+        toast.error(t("Failed to copy link"));
       }
     }
-  }, [currentFile, onShare]);
+  }, [currentFile, onShare, t]);
 
   if (!currentFile) return null;
 
@@ -327,7 +331,7 @@ export function FilePreviewModal({
         }}
       >
         <VisuallyHidden.Root>
-          <DialogTitle>File Preview: {currentFile.originalName}</DialogTitle>
+          <DialogTitle>{t("File Preview: {name}", { name: currentFile.originalName })}</DialogTitle>
         </VisuallyHidden.Root>
 
         {/* Top toolbar */}
@@ -339,7 +343,7 @@ export function FilePreviewModal({
                 {currentFile.originalName}
               </span>
             </div>
-            {currentFile.status && getStatusBadge(currentFile.status)}
+            {currentFile.status && getStatusBadge(currentFile.status, t)}
             {hasMultipleFiles && (
               <span className="text-white/60 text-xs sm:text-sm shrink-0">
                 {currentIndex + 1}/{files.length}
@@ -348,23 +352,23 @@ export function FilePreviewModal({
           </div>
 
           <div className="flex items-center gap-2">
-            <Button aria-label="File info"
+            <Button aria-label={t("File info")}
               variant="ghost"
               size="icon-sm"
               className="text-white hover:bg-white/20"
               onClick={() => setShowMetadata(!showMetadata)}
-              title="File info (I)"
+              title={t("File info (I)")}
             >
               <Info className="h-4 w-4" />
             </Button>
 
             {canShare && (
-              <Button aria-label={copiedLink ? "Link copied" : "Share"}
+              <Button aria-label={t(copiedLink ? "Link copied" : "Share")}
                 variant="ghost"
                 size="icon-sm"
                 className="text-white hover:bg-white/20"
                 onClick={handleShare}
-                title="Share"
+                title={t("Share")}
               >
                 {copiedLink ? (
                   <Check className="h-4 w-4 text-success" />
@@ -375,12 +379,12 @@ export function FilePreviewModal({
             )}
 
             {canDownload && (
-              <Button aria-label="Download"
+              <Button aria-label={t("Download")}
                 variant="ghost"
                 size="icon-sm"
                 className="text-white hover:bg-white/20"
                 onClick={handleDownload}
-                title="Download (Ctrl+D)"
+                title={t("Download (Ctrl+D)")}
               >
                 <Download className="h-4 w-4" />
               </Button>
@@ -388,12 +392,12 @@ export function FilePreviewModal({
 
             <div className="w-px h-5 bg-white/20 mx-1" />
 
-            <Button aria-label="Close preview"
+            <Button aria-label={t("Close preview")}
               variant="ghost"
               size="icon-sm"
               className="text-white hover:bg-white/20"
               onClick={() => onOpenChange(false)}
-              title="Close (Esc)"
+              title={t("Close (Esc)")}
             >
               <X className="h-5 w-5" />
             </Button>
@@ -413,17 +417,17 @@ export function FilePreviewModal({
             {/* Navigation arrows */}
             {hasMultipleFiles && (
               <>
-                <Button aria-label="Previous file"
+                <Button aria-label={t("Previous file")}
                   variant="ghost"
                   size="icon"
                   className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-40 text-white hover:bg-white/20 h-10 w-10 sm:h-12 sm:w-12"
                   onClick={goToPrevious}
-                  title="Previous (Left arrow)"
+                  title={t("Previous (Left arrow)")}
                 >
                   <ChevronLeft className="h-6 w-6 sm:h-8 sm:w-8" />
                 </Button>
 
-                <Button aria-label="Next file"
+                <Button aria-label={t("Next file")}
                   variant="ghost"
                   size="icon"
                   className={cn(
@@ -431,7 +435,7 @@ export function FilePreviewModal({
                     showMetadata && "sm:right-84"
                   )}
                   onClick={goToNext}
-                  title="Next (Right arrow)"
+                  title={t("Next (Right arrow)")}
                 >
                   <ChevronRight className="h-6 w-6 sm:h-8 sm:w-8" />
                 </Button>
@@ -495,7 +499,7 @@ export function FilePreviewModal({
                       {currentFile.originalName}
                     </h3>
                     <p className="text-white/60 text-sm mb-4">
-                      PDF Document - {formatFileSize(fileSize)}
+                      {t("PDF Document - {size}", { size: formatFileSize(fileSize) })}
                     </p>
                     <Button
                       variant="secondary"
@@ -503,7 +507,7 @@ export function FilePreviewModal({
                       onClick={() => window.open(currentFile.url, "_blank")}
                     >
                       <ExternalLink className="h-4 w-4" />
-                      Open in new tab
+                      {t("Open in new tab")}
                     </Button>
                   </div>
                 </div>
@@ -522,7 +526,7 @@ export function FilePreviewModal({
                       {currentFile.fileType} - {formatFileSize(fileSize)}
                     </p>
                     <p className="text-white/40 text-sm">
-                      Preview not available for this file type
+                      {t("Preview not available for this file type")}
                     </p>
                     {canDownload && (
                       <Button
@@ -531,7 +535,7 @@ export function FilePreviewModal({
                         onClick={handleDownload}
                       >
                         <Download className="h-4 w-4" />
-                        Download file
+                        {t("Download file")}
                       </Button>
                     )}
                   </div>
@@ -550,7 +554,7 @@ export function FilePreviewModal({
             <div className="space-y-6">
               <div>
                 <h3 className="text-white font-semibold text-lg mb-4">
-                  File Information
+                  {t("File Information")}
                 </h3>
 
                 <div className="space-y-4">
@@ -558,7 +562,7 @@ export function FilePreviewModal({
                   <div className="space-y-1">
                     <label className="text-white/50 text-xs uppercase tracking-wide flex items-center gap-1.5">
                       <File className="h-3 w-3" />
-                      File Name
+                      {t("File Name")}
                     </label>
                     <p className="text-white text-sm break-all">
                       {currentFile.originalName}
@@ -569,7 +573,7 @@ export function FilePreviewModal({
                   <div className="space-y-1">
                     <label className="text-white/50 text-xs uppercase tracking-wide flex items-center gap-1.5">
                       <FileType className="h-3 w-3" />
-                      File Type
+                      {t("File Type")}
                     </label>
                     <p className="text-white text-sm">{currentFile.fileType}</p>
                   </div>
@@ -578,7 +582,7 @@ export function FilePreviewModal({
                   <div className="space-y-1">
                     <label className="text-white/50 text-xs uppercase tracking-wide flex items-center gap-1.5">
                       <HardDrive className="h-3 w-3" />
-                      File Size
+                      {t("File Size")}
                     </label>
                     <p className="text-white text-sm">
                       {formatFileSize(fileSize)}
@@ -590,12 +594,13 @@ export function FilePreviewModal({
                     <div className="space-y-1">
                       <label className="text-white/50 text-xs uppercase tracking-wide flex items-center gap-1.5">
                         <Calendar className="h-3 w-3" />
-                        Uploaded
+                        {t("Uploaded")}
                       </label>
                       <p className="text-white text-sm">
                         {format(
                           new Date(currentFile.uploadedAt || currentFile.createdAt!),
-                          "MMM d, yyyy 'at' h:mm a"
+                          lang === "es" ? "d MMM yyyy, H:mm" : "MMM d, yyyy 'at' h:mm a",
+                          { locale: dateFnsLocale(lang) }
                         )}
                       </p>
                     </div>
@@ -605,9 +610,9 @@ export function FilePreviewModal({
                   {currentFile.status && (
                     <div className="space-y-1">
                       <label className="text-white/50 text-xs uppercase tracking-wide">
-                        Status
+                        {t("Status")}
                       </label>
-                      <div>{getStatusBadge(currentFile.status)}</div>
+                      <div>{getStatusBadge(currentFile.status, t)}</div>
                     </div>
                   )}
 
@@ -616,7 +621,7 @@ export function FilePreviewModal({
                     <div className="space-y-1">
                       <label className="text-white/50 text-xs uppercase tracking-wide flex items-center gap-1.5">
                         <User className="h-3 w-3" />
-                        Uploaded By
+                        {t("Uploaded By")}
                       </label>
                       <div className="flex items-center gap-2">
                         {currentFile.creator.avatar ? (
@@ -654,7 +659,7 @@ export function FilePreviewModal({
                     onClick={handleDownload}
                   >
                     <Download className="h-4 w-4" />
-                    Download
+                    {t("Download")}
                   </Button>
                 )}
                 {canShare && (
@@ -666,12 +671,12 @@ export function FilePreviewModal({
                   {copiedLink ? (
                     <>
                       <Check className="h-4 w-4 text-success" />
-                      Copied!
+                      {t("Copied!")}
                     </>
                   ) : (
                     <>
                       <Copy className="h-4 w-4" />
-                      Copy link
+                      {t("Copy link")}
                     </>
                   )}
                 </Button>
@@ -686,7 +691,7 @@ export function FilePreviewModal({
           <div className="absolute bottom-0 left-0 right-0 z-40 p-4 bg-gradient-to-t from-black/70 to-transparent">
             <div className="flex items-center justify-center gap-2 overflow-x-auto py-2">
               {files.map((file, index) => (
-                <button aria-label={`View ${file.originalName}`}
+                <button aria-label={t("View {name}", { name: file.originalName })}
                   key={file.id}
                   onClick={() => {
                     setCurrentIndex(index);

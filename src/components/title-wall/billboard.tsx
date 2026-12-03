@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useLang } from "@/components/i18n/language-provider";
 import { Countdown } from "./countdown";
 import { FieldStrip } from "./field-strip";
 import { formatDue } from "./time";
@@ -73,13 +74,15 @@ export function Billboard({
   headingLevel = "h2",
   className,
 }: BillboardProps) {
+  const { t, lang } = useLang();
   const H = headingLevel;
   const ready = fields.filter((f) => f.state === "ready").length;
-  const label = reviewLabel ?? (ready ? `Review ${ready} ready ${ready === 1 ? "field" : "fields"}` : "Review");
+  const label =
+    reviewLabel ?? (ready ? (ready === 1 ? t("Review 1 ready field") : t("Review {n} ready fields", { n: ready })) : t("Review"));
   const by = [kind, sentText].filter(Boolean).join(" · ");
 
   return (
-    <section className={cn("tw-billboard", className)} aria-label={`Featured: ${creator}`}>
+    <section className={cn("tw-billboard", className)} aria-label={t("Featured: {name}", { name: creator })}>
       <div className="tw-billboard-plate" aria-hidden="true" />
       <div className="tw-billboard-main">
         <H className="tw-billboard-title">{title}</H>
@@ -94,9 +97,9 @@ export function Billboard({
       </div>
       <div className="tw-billboard-side">
         <Countdown due={due} now={now} size="lg" />
-        <p className="tw-billboard-due">{formatDue(dueOn ?? due)}</p>
+        <p className="tw-billboard-due">{formatDue(dueOn ?? due, lang)}</p>
         {dueNote && <p className="text-[14px] leading-normal text-ink-2">{dueNote}</p>}
-        <p className="tw-billboard-sum">{fieldSummary(fields)}</p>
+        <p className="tw-billboard-sum">{fieldSummary(fields, "staff", lang)}</p>
         <div className="tw-billboard-acts">
           {reviewHref ? (
             <Button asChild size="lg" className="w-full">

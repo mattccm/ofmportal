@@ -8,11 +8,14 @@ import { validateCreatorSession } from "@/lib/portal-auth";
 import { cleanBrowserTimeZone } from "@/lib/due";
 import { reanchorCreatorDueDates } from "@/lib/due-server";
 import { cleanPortalName, nameTheySee } from "@/lib/creator-name";
+import { LANGS } from "@/lib/i18n";
 
 const updateProfileSchema = z.object({
   name: z.string().min(1).optional(),
   phone: optionalPhone,
   timezone: z.string().optional(),
+  // Their portal, emails and texts (src/lib/i18n)
+  language: z.enum(LANGS).optional(),
   avatar: z.string().optional(),
   bio: z.string().optional(),
   emailNotifications: z.boolean().optional(),
@@ -39,6 +42,7 @@ export async function GET(req: NextRequest) {
         phone: true,
         avatar: true,
         timezone: true,
+        language: true,
         preferredContact: true,
         contentPreferences: true,
         lastLoginAt: true,
@@ -140,6 +144,7 @@ export async function PUT(req: NextRequest) {
         ...nameUpdate,
         ...(updates.phone !== undefined && { phone: updates.phone }),
         ...(updates.timezone && { timezone: updates.timezone }),
+        ...(updates.language && { language: updates.language }),
         ...(updates.avatar !== undefined && { avatar: updates.avatar }),
         ...(contentPreferencesUpdate !== undefined && {
           contentPreferences: contentPreferencesUpdate,
@@ -157,6 +162,7 @@ export async function PUT(req: NextRequest) {
         phone: true,
         avatar: true,
         timezone: true,
+        language: true,
         preferredContact: true,
       },
     });

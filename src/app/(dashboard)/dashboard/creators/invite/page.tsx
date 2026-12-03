@@ -1,5 +1,7 @@
 "use client";
 
+import { LANGS } from "@/lib/i18n";
+import { creatorLanguageLabel } from "@/components/creators/edit-creator-profile-modal";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -43,6 +45,8 @@ const EMPTY = {
   email: "",
   phone: "",
   preferredContact: "EMAIL",
+  /** "unset" until chosen (a Select item can't be empty) */
+  language: "unset",
   notes: "",
 };
 
@@ -163,6 +167,7 @@ function InviteCreatorForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...formData,
+          language: see.preferences && formData.language !== "unset" ? formData.language : null,
           sendInvite: sendEmail,
           ...(groupId ? { groupId } : {}),
           ...(teammateIds.length ? { teammateIds } : {}),
@@ -373,6 +378,29 @@ function InviteCreatorForm({
             </div>
             )}
           </div>
+          )}
+
+          {see.preferences && (
+            <div className="space-y-2">
+              <Label htmlFor="language">Language</Label>
+              <Select value={formData.language} onValueChange={(value) => setFormData({ ...formData, language: value })}>
+                <SelectTrigger id="language" disabled={loading} aria-describedby="language-hint" className="md:max-w-[calc(50%-0.5rem)]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unset">{creatorLanguageLabel(null)}</SelectItem>
+                  {LANGS.map((l) => (
+                    <SelectItem key={l} value={l}>
+                      {creatorLanguageLabel(l)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p id="language-hint" className="text-[13px] text-ink-2">
+                Their invite, portal, emails and texts. Not chosen: English, until their portal picks up their phone&rsquo;s
+                language. They can change it in their portal&rsquo;s Settings.
+              </p>
+            </div>
           )}
 
           {needsGroup && (

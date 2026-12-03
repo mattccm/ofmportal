@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { EyeOff, Image as ImageIcon, Play, Type } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLang } from "@/components/i18n/language-provider";
 import { usePeek } from "./motion";
 
 export interface DiscreetPreviewProps {
@@ -53,6 +54,7 @@ export function DiscreetPreview({
   aspect = "1 / 1",
   className,
 }: DiscreetPreviewProps) {
+  const { t } = useLang();
   const [own, setOwn] = useState(false);
   const { peeking, handlers, consumeHold } = usePeek(holdMs);
   const controlled = revealed !== undefined;
@@ -67,7 +69,7 @@ export function DiscreetPreview({
         style={{ aspectRatio: aspect }}
         aria-hidden="true"
       >
-        Nothing yet
+        {t("Nothing yet")}
       </span>
     );
   }
@@ -86,7 +88,7 @@ export function DiscreetPreview({
       data-revealed={on ? "true" : "false"}
       style={{ aspectRatio: aspect }}
       aria-pressed={on}
-      aria-label={`${on ? "Hide" : "Show"} preview of ${label}`}
+      aria-label={t(on ? "Hide preview of {label}" : "Show preview of {label}", { label })}
       onClick={toggle}
       {...handlers}
     >

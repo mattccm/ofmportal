@@ -9,6 +9,7 @@ import { dispatchWebhookEvent } from "@/lib/webhooks";
 import { creatorInvite } from "@/lib/invites";
 import { captureCreatorTimeZone } from "@/lib/due-server";
 import { nameTheySee } from "@/lib/creator-name";
+import { LANGS } from "@/lib/i18n";
 
 const setupSchema = z.object({
   token: z.string().min(1),
@@ -20,6 +21,8 @@ const setupSchema = z.object({
     .regex(/[0-9]/, "Password must contain at least one number"),
   // The browser's time zone: due dates end at 23:59 in it
   timezone: z.string().max(64).optional(),
+  // The language the setup page was in when they finished: theirs from now on
+  language: z.enum(LANGS).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -36,7 +39,7 @@ export async function POST(req: NextRequest) {
     const bodyResult = await parseJsonBody(req);
     if (!bodyResult.ok) return bodyResult.response;
     const body = bodyResult.data;
-    const { token, password, timezone } = setupSchema.parse(body);
+    const { token, password, timezone, language } = setupSchema.parse(body);
 
     const creator = await db.creator.findFirst({
       where: {
@@ -80,6 +83,7 @@ export async function POST(req: NextRequest) {
         portalPassword: hashedPassword,
         inviteStatus: "ACCEPTED",
         inviteToken: null, // Clear the token
+        ...(language ? { language } : {}),
         ...(canSignIn
           ? { sessionToken, sessionExpiry, lastLoginAt: new Date() }
           : { sessionToken: null, sessionExpiry: null }),

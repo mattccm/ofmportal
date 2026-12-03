@@ -19,10 +19,11 @@ import { TitleCard, formatDay, useViewerTimeZone } from "@/components/title-wall
 import type { CreatorFieldStateRow } from "@/lib/creator-field-states";
 import { ACTIONABLE, IN_REVIEW, creatorSummary, toStrip } from "@/components/portal/creator-words";
 import { RequestRow } from "@/components/portal/request-row";
+import { useLang } from "@/components/i18n/language-provider";
 
 const VIEW_MODES = [
-  ["list", List, "List"],
-  ["grid", LayoutGrid, "Covers"],
+  ["list", List],
+  ["grid", LayoutGrid],
 ] as const;
 
 // Approved, cancelled and archived requests never reach the creator
@@ -59,6 +60,7 @@ type SortOption = "due_date" | "created_date" | "title" | "status";
 export default function CreatorRequestsPage() {
   const router = useRouter();
   const tz = useViewerTimeZone();
+  const { t, lang } = useLang();
   const searchParams = useSearchParams();
 
   const [loading, setLoading] = useState(true);
@@ -189,7 +191,7 @@ export default function CreatorRequestsPage() {
 
   if (loading) {
     return (
-      <div className="px-4 pt-5 lg:px-6 lg:pt-10" role="status" aria-label="Loading your requests">
+      <div className="px-4 pt-5 lg:px-6 lg:pt-10" role="status" aria-label={t("Loading your requests")}>
         <Skeleton className="h-7 w-36" />
         <Skeleton className="mt-4 h-11 w-full" />
         <Skeleton className="mt-4 h-[88px] w-full" />
@@ -202,12 +204,12 @@ export default function CreatorRequestsPage() {
   if (loadError) {
     return (
       <div className="px-4 pt-5 lg:px-6 lg:pt-10">
-        <h1 className="text-[22px] font-semibold leading-tight lg:text-[26px]">Requests</h1>
+        <h1 className="text-[22px] font-semibold leading-tight lg:text-[26px]">{t("Requests")}</h1>
         <div className="mt-4 max-w-[560px] rounded-[10px] bg-tile p-4">
-          <p className="text-[15px]">Your requests didn&apos;t load. Check your connection, then try again.</p>
+          <p className="text-[15px]">{t("Your requests didn't load. Check your connection, then try again.")}</p>
           <Button variant="outline" className="mt-3 h-11" onClick={retryFetch}>
             <RefreshCw aria-hidden="true" />
-            Try again
+            {t("Try again")}
           </Button>
         </div>
       </div>
@@ -215,24 +217,30 @@ export default function CreatorRequestsPage() {
   }
 
   const tabs: Array<[FilterTab, string, number]> = [
-    ["all", "All", tabCounts.all],
-    ["active", "To do", tabCounts.active],
-    ["review", "In review", tabCounts.review],
-    ...(tabCounts.overdue > 0 ? ([["overdue", "Late", tabCounts.overdue]] as Array<[FilterTab, string, number]>) : []),
+    ["all", t("All"), tabCounts.all],
+    ["active", t("To do"), tabCounts.active],
+    ["review", t("In review"), tabCounts.review],
+    ...(tabCounts.overdue > 0 ? ([["overdue", t("Late"), tabCounts.overdue]] as Array<[FilterTab, string, number]>) : []),
   ];
 
   return (
     <div className="px-4 pt-5 lg:px-6 lg:pt-10">
-      <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.01em] lg:text-[26px]">Requests</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.01em] lg:text-[26px]">{t("Requests")}</h1>
       <p className="mt-1 text-[15px] leading-normal text-ink-2">
         {tabCounts.all === 0
-          ? "Nothing yet. New requests appear here."
-          : `${tabCounts.active} to do${tabCounts.overdue ? `, ${tabCounts.overdue} late` : ""}. ${tabCounts.all} open in all.`}
+          ? t("Nothing yet. New requests appear here.")
+          : tabCounts.overdue
+            ? t("{active} to do, {late} late. {all} open in all.", {
+                active: tabCounts.active,
+                late: tabCounts.overdue,
+                all: tabCounts.all,
+              })
+            : t("{active} to do. {all} open in all.", { active: tabCounts.active, all: tabCounts.all })}
       </p>
 
       {/* From 1024px the filters, search, sort and display sit on one line */}
       <div className="lg:mt-5 lg:flex lg:items-center lg:gap-3">
-        <div className="mt-4 flex flex-wrap rounded-[var(--tw-r-ctl)] bg-well p-1 lg:mt-0 lg:flex-none" role="group" aria-label="Show">
+        <div className="mt-4 flex flex-wrap rounded-[var(--tw-r-ctl)] bg-well p-1 lg:mt-0 lg:flex-none" role="group" aria-label={t("Show")}>
           {tabs.map(([key, label, count]) => (
             <button
               key={key}
@@ -253,55 +261,58 @@ export default function CreatorRequestsPage() {
 
         <div className="mt-3 flex gap-2 lg:mt-0 lg:flex-1">
           <label className="relative min-w-0 flex-1">
-            <span className="sr-only">Search requests</span>
+            <span className="sr-only">{t("Search requests")}</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-icon" aria-hidden="true" />
-            <Input placeholder="Search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
+            <Input placeholder={t("Search")} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9" />
           </label>
           <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
-            <SelectTrigger className="w-[150px] shrink-0" aria-label="Sort requests">
+            <SelectTrigger className="w-[150px] shrink-0" aria-label={t("Sort requests")}>
               <ArrowUpDown className="size-4 text-icon" aria-hidden="true" />
-              <SelectValue placeholder="Sort" />
+              <SelectValue placeholder={t("Sort")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="due_date">Due first</SelectItem>
-              <SelectItem value="created_date">Newest</SelectItem>
-              <SelectItem value="title">Title</SelectItem>
-              <SelectItem value="status">Status</SelectItem>
+              <SelectItem value="due_date">{t("Due first")}</SelectItem>
+              <SelectItem value="created_date">{t("Newest")}</SelectItem>
+              <SelectItem value="title">{t("Title")}</SelectItem>
+              <SelectItem value="status">{t("Status")}</SelectItem>
             </SelectContent>
           </Select>
-          <div className="hidden shrink-0 rounded-[var(--tw-r-ctl)] bg-well p-1 sm:flex" role="group" aria-label="Display">
-            {VIEW_MODES.map(([mode, Icon, label]) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={viewMode === mode}
-                aria-label={label}
-                title={label}
-                onClick={() => setViewMode(mode)}
-                className={cn(
-                  "grid size-9 place-items-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-ring",
-                  viewMode === mode ? "!bg-tile-hi text-ink" : "text-icon hover:text-ink"
-                )}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-              </button>
-            ))}
+          <div className="hidden shrink-0 rounded-[var(--tw-r-ctl)] bg-well p-1 sm:flex" role="group" aria-label={t("Display")}>
+            {VIEW_MODES.map(([mode, Icon]) => {
+              const label = mode === "list" ? t("List") : t("Covers");
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={viewMode === mode}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => setViewMode(mode)}
+                  className={cn(
+                    "grid size-9 place-items-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                    viewMode === mode ? "!bg-tile-hi text-ink" : "text-icon hover:text-ink"
+                  )}
+                >
+                  <Icon className="size-4" aria-hidden="true" />
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
 
-      <section aria-label="Requests" className="mt-4 lg:mt-5">
+      <section aria-label={t("Requests")} className="mt-4 lg:mt-5">
         {filteredRequests.length === 0 ? (
           <div className="rounded-[10px] bg-tile p-4">
-            <p className="text-[15px] font-semibold">{searchQuery ? "No requests match that search" : "Nothing here"}</p>
+            <p className="text-[15px] font-semibold">{searchQuery ? t("No requests match that search") : t("Nothing here")}</p>
             <p className="mt-1 text-[14px] leading-normal text-ink-2">
               {searchQuery
-                ? "Try fewer words, or search for part of the title."
+                ? t("Try fewer words, or search for part of the title.")
                 : activeTab === "active"
-                  ? "You have nothing to upload right now. New requests appear here."
+                  ? t("You have nothing to upload right now. New requests appear here.")
                   : activeTab === "review"
-                    ? "Requests you submit wait here until they are reviewed. Approved requests leave your list."
-                    : "Nothing late. Requests past their due date show here."}
+                    ? t("Requests you submit wait here until they are reviewed. Approved requests leave your list.")
+                    : t("Nothing late. Requests past their due date show here.")}
             </p>
           </div>
         ) : viewMode === "grid" ? (
@@ -311,11 +322,17 @@ export default function CreatorRequestsPage() {
                 <TitleCard
                   audience="creator"
                   title={r.title}
-                  creator={`Sent ${formatDay(r.createdAt, tz)}`}
+                  creator={t("Sent {day}", { day: formatDay(r.createdAt, tz, lang) })}
                   due={IN_REVIEW.has(r.status) ? undefined : r.dueDate}
-                  timeText={IN_REVIEW.has(r.status) ? (r.submittedAt ? `Submitted ${formatDay(r.submittedAt, tz)}` : "In review") : undefined}
+                  timeText={
+                    IN_REVIEW.has(r.status)
+                      ? r.submittedAt
+                        ? t("Submitted {day}", { day: formatDay(r.submittedAt, tz, lang) })
+                        : t("In review")
+                      : undefined
+                  }
                   fields={toStrip(r.fieldStates)}
-                  meta={creatorSummary(r.fieldStates)}
+                  meta={creatorSummary(r.fieldStates, lang)}
                   href={`/creator/requests/${r.id}`}
                 />
               </li>

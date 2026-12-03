@@ -7,6 +7,8 @@ import { CreatorChrome } from "@/components/portal/creator-chrome";
 import { CreatorRequestView, type Comment, type CreatorRequestData, type UploadFile } from "@/components/portal/creator-request-view";
 import { REQUEST_PREVIEW_MESSAGE } from "@/lib/template-request";
 import type { CustomPay } from "@/lib/customs-server";
+import { LanguageProvider } from "@/components/i18n/language-provider";
+import { langOf } from "@/lib/i18n";
 
 export interface SavedRequestPreview {
   request: CreatorRequestData;
@@ -18,6 +20,8 @@ export interface SavedRequestPreview {
   nameTheySee?: string;
   /** A custom's pay under their custom-request clause (only for people who can see contracts) */
   customPay?: CustomPay | null;
+  /** The creator's language: the preview reads as their page does */
+  language?: string | null;
 }
 
 function browserTimeZone(): string {
@@ -55,22 +59,24 @@ export function RequestPreviewClient({ saved, waitForDraft }: { saved: SavedRequ
   );
 
   return (
-    <BrandingProvider>
-      <CreatorChrome
-        creator={{ name: seen || "Creator preview", email: name ? `What ${name.split(" ")[0]} sees` : "What a creator sees" }}
-        pathname={`/creator/requests/${shown?.request.id ?? "preview"}`}
-        viewerTz={tz}
-        onLogout={() => toast("This is a preview: only the request works here.")}
-        preview
-      >
-        {preview ? (
-          <CreatorRequestView key={version} requestId={preview.request.id} preview={preview} />
-        ) : (
-          <div className="px-4 pt-6 text-[15px] text-ink-2" role="status">
-            {waitForDraft ? "Loading the preview…" : "This request isn't available."}
-          </div>
-        )}
-      </CreatorChrome>
-    </BrandingProvider>
+    <LanguageProvider initial={langOf(shown?.language)} pinned>
+      <BrandingProvider>
+        <CreatorChrome
+          creator={{ name: seen || "Creator preview", email: name ? `What ${name.split(" ")[0]} sees` : "What a creator sees" }}
+          pathname={`/creator/requests/${shown?.request.id ?? "preview"}`}
+          viewerTz={tz}
+          onLogout={() => toast("This is a preview: only the request works here.")}
+          preview
+        >
+          {preview ? (
+            <CreatorRequestView key={version} requestId={preview.request.id} preview={preview} />
+          ) : (
+            <div className="px-4 pt-6 text-[15px] text-ink-2" role="status">
+              {waitForDraft ? "Loading the preview…" : "This request isn't available."}
+            </div>
+          )}
+        </CreatorChrome>
+      </BrandingProvider>
+    </LanguageProvider>
   );
 }

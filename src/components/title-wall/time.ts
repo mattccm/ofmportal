@@ -34,6 +34,7 @@ export interface TimeLeft {
 }
 
 import { dayKeyOf, endOfDayIn, formatDueDay, isDayKey, safeTimeZone, zonedParts } from "@/lib/due";
+import { translate, type Lang } from "@/lib/i18n";
 
 /** A timezone for formatting when none is passed: identical on server and browser */
 export const FALLBACK_TIMEZONE = "UTC";
@@ -47,15 +48,22 @@ export function toDueDate(due: Date | string | number, tz: string = FALLBACK_TIM
   return new Date(due);
 }
 
-export function timeLeft(due: Date | string | number, now: Date = new Date(), tz?: string): TimeLeft {
+/** `lang`: the words, for creator screens in their language (the figures don't change) */
+export function timeLeft(due: Date | string | number, now: Date = new Date(), tz?: string, lang: Lang = "en"): TimeLeft {
   const ms = toDueDate(due, tz).getTime() - now.getTime();
   const late = ms < 0;
   const abs = Math.floor(Math.abs(ms) / 3_600_000);
   const days = Math.floor(abs / 24);
   const hours = abs % 24;
   const span =
-    days >= 3 ? `${days} days` : days > 0 ? `${days} d ${hours} h` : abs > 0 ? `${hours} h` : "under 1 h";
-  const word = late ? "late" : "left";
+    days >= 3
+      ? translate(lang, "{n} days", { n: days })
+      : days > 0
+        ? translate(lang, "{d} d {h} h", { d: days, h: hours })
+        : abs > 0
+          ? translate(lang, "{h} h", { h: hours })
+          : translate(lang, "under 1 h");
+  const word = translate(lang, late ? "late" : "left");
   return {
     late,
     urgent: late || abs < 48,
@@ -63,7 +71,7 @@ export function timeLeft(due: Date | string | number, now: Date = new Date(), tz
     hours,
     totalHours: late ? -abs : abs,
     span,
-    text: `${span} ${word}`,
+    text: translate(lang, late ? "{span} late" : "{span} left", { span }),
     parts: [span, word],
   };
 }
@@ -72,27 +80,27 @@ export function timeLeft(due: Date | string | number, now: Date = new Date(), tz
  * "Thu 22 Oct" (with the year when not this year). A "YYYY-MM-DD" calendar
  * day prints as is, for every viewer; a moment prints in `tz`.
  */
-export function formatDay(d: Date | string | number, tz: string = FALLBACK_TIMEZONE): string {
-  if (isDayKey(d)) return formatDueDay(d);
+export function formatDay(d: Date | string | number, tz: string = FALLBACK_TIMEZONE, lang: Lang = "en"): string {
+  if (isDayKey(d)) return formatDueDay(d, undefined, lang);
   const z = zonedParts(new Date(d), tz);
-  return formatDueDay(`${String(z.year).padStart(4, "0")}-${String(z.month).padStart(2, "0")}-${String(z.day).padStart(2, "0")}`);
+  return formatDueDay(`${String(z.year).padStart(4, "0")}-${String(z.month).padStart(2, "0")}-${String(z.day).padStart(2, "0")}`, undefined, lang);
 }
 
 /** "Mon 3 Aug": a request's due day, from its dueOn (a DATE, its ISO string or "YYYY-MM-DD") */
-export function formatDueOn(dueOn: Date | string | number | null | undefined): string {
+export function formatDueOn(dueOn: Date | string | number | null | undefined, lang: Lang = "en"): string {
   const key = dayKeyOf(dueOn);
-  return key ? formatDueDay(key) : "";
+  return key ? formatDueDay(key, undefined, lang) : "";
 }
 
 /** "Due Mon 3 Aug": from the request's dueOn (a DATE, its ISO string or "YYYY-MM-DD") */
-export function formatDue(dueOn: Date | string | number): string {
+export function formatDue(dueOn: Date | string | number, lang: Lang = "en"): string {
   const key = dayKeyOf(dueOn);
-  return key ? `Due ${formatDueDay(key)}` : "No due date";
+  return key ? translate(lang, "Due {day}", { day: formatDueDay(key, undefined, lang) }) : translate(lang, "No due date");
 }
 
 /** "Fri 30 Oct, 22:06": a moment in the viewer's timezone */
-export function formatStamp(d: Date | string | number, tz: string = FALLBACK_TIMEZONE): string {
+export function formatStamp(d: Date | string | number, tz: string = FALLBACK_TIMEZONE, lang: Lang = "en"): string {
   const x = new Date(d);
   const z = zonedParts(x, tz);
-  return `${formatDay(x, tz)}, ${String(z.hour).padStart(2, "0")}:${String(z.minute).padStart(2, "0")}`;
+  return `${formatDay(x, tz, lang)}, ${String(z.hour).padStart(2, "0")}:${String(z.minute).padStart(2, "0")}`;
 }

@@ -26,7 +26,9 @@ import {
   composeReminderEmail,
   type ComposedEmail,
 } from "./creator-emails";
-import { loadMessageCopy, lookedUpFillIns } from "./message-copy-server";
+import { creatorLangFor, loadMessageCopy, lookedUpFillIns } from "./message-copy-server";
+import { translator, type Lang } from "./i18n";
+import { dueTextIn } from "./due";
 
 // The layout helpers live in email-layout.ts (pure, so the wording preview can
 // use them); re-exported for the senders that build their own content.
@@ -433,7 +435,11 @@ export async function renderBulkEmail(
 // Creator emails are worded on Reminders > Wording (src/lib/message-copy.ts)
 // and built by src/lib/creator-emails.ts, which the editor's preview also
 // uses. Staff and account emails keep fixed wording. All share the shell in
-// src/lib/email-layout.ts.
+// src/lib/email-layout.ts. A creator's emails go in their language
+// (Creator.language, found from the address: creatorLangFor), due days and
+// fixed lines included.
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Days until due, and days overdue, as fill-in numbers */
 function dayCounts(daysUntilDue: number) {
@@ -457,8 +463,9 @@ export async function sendCreatorInviteEmail({
   inviteLink: string;
   agencyId?: string;
 }) {
-  const [branding, copy] = await Promise.all([loadEmailBranding(agencyId, agencyName), loadMessageCopy(agencyId)]);
-  const email = composeInviteEmail(copy.invite, { firstName: smsFirstName(creatorName), fullName: creatorName, agencyName: branding.agencyName, link: inviteLink }, branding);
+  const lang = await creatorLangFor({ email: to, agencyId });
+  const [branding, copy] = await Promise.all([loadEmailBranding(agencyId, agencyName), loadMessageCopy(agencyId, { lang })]);
+  const email = composeInviteEmail(copy.invite, { firstName: smsFirstName(creatorName), fullName: creatorName, agencyName: branding.agencyName, link: inviteLink }, branding, lang);
   return send(to, email, branding);
 }
 
@@ -533,21 +540,22 @@ export async function sendContentRequestEmail({
   /** How many requests this one email announces (a recurring run can send several) */
   requestCount?: number;
 }) {
-  const [branding, copy] = await Promise.all([loadEmailBranding(agencyId, agencyName), loadMessageCopy(agencyId)]);
+  const lang = await creatorLangFor({ email: to, agencyId });
+  const [branding, copy] = await Promise.all([loadEmailBranding(agencyId, agencyName), loadMessageCopy(agencyId, { lang })]);
   const email = composeNewRequestEmail(
     copy["request.new"],
     {
       firstName: smsFirstName(creatorName),
       fullName: creatorName,
       agencyName: branding.agencyName,
-      requestTitle,
+      requestTitle: lang === "en" ? requestTitle : requestTitle.replace(/^(\d+) requests: /, (_m, n) => translator(lang)("{n} requests: ", { n })),
       requestCount: String(requestCount),
-      dueDate,
+      dueDate: dueTextIn(dueDate, lang),
       link: portalLink,
-      ...(await lookedUpFillIns(copy["request.new"], { link: portalLink })),
+      ...(await lookedUpFillIns(copy["request.new"], { link: portalLink, lang })),
     },
     branding,
-    { count: requestCount }
+    { count: requestCount, lang }
   );
   return send(to, email, branding);
 }
@@ -578,22 +586,23 @@ export async function sendReminderEmail({
   isTest?: boolean;
   agencyId?: string;
 }) {
-  const [branding, copy] = await Promise.all([loadEmailBranding(agencyId), loadMessageCopy(agencyId)]);
+  const lang = await creatorLangFor({ email: to, agencyId });
+  const [branding, copy] = await Promise.all([loadEmailBranding(agencyId), loadMessageCopy(agencyId, { lang })]);
   const email = composeReminderEmail(
     copy[reminderCopyKey(daysUntilDue)],
     {
       firstName: smsFirstName(creatorName),
       fullName: creatorName,
       agencyName: branding.agencyName,
-      due: reminderUrgencyText(daysUntilDue),
-      dueDate,
+      due: reminderUrgencyText(daysUntilDue, lang),
+      dueDate: dueTextIn(dueDate, lang),
       requestTitle,
       ...dayCounts(daysUntilDue),
       link: portalLink,
-      ...(await lookedUpFillIns(copy[reminderCopyKey(daysUntilDue)], { link: portalLink })),
+      ...(await lookedUpFillIns(copy[reminderCopyKey(daysUntilDue)], { link: portalLink, lang })),
     },
     branding,
-    { daysUntilDue, customMessage, isTest }
+    { daysUntilDue, customMessage, isTest, lang }
   );
   return send(to, email, branding);
 }
@@ -611,12 +620,14 @@ export async function sendContentApprovedEmail({
   portalLink?: string;
   agencyId?: string;
 }) {
-  const [branding, copy] = await Promise.all([loadEmailBranding(agencyId), loadMessageCopy(agencyId)]);
+  const lang = await creatorLangFor({ email: to, agencyId });
+  const [branding, copy] = await Promise.all([loadEmailBranding(agencyId), loadMessageCopy(agencyId, { lang })]);
   const link = portalLink ? portalLink.replace(/\/(portal|creator)\/.*$/, "/creator/dashboard") : undefined;
   const email = composeApprovedEmail(
     copy["request.approved"],
-    { firstName: smsFirstName(creatorName), fullName: creatorName, agencyName: branding.agencyName, requestTitle, link, ...(await lookedUpFillIns(copy["request.approved"], { link: portalLink })) },
-    branding
+    { firstName: smsFirstName(creatorName), fullName: creatorName, agencyName: branding.agencyName, requestTitle, link, ...(await lookedUpFillIns(copy["request.approved"], { link: portalLink, lang })) },
+    branding,
+    lang
   );
   return send(to, email, branding);
 }
@@ -636,7 +647,8 @@ export async function sendRevisionRequestEmail({
   portalLink: string;
   agencyId?: string;
 }) {
-  const [branding, copy] = await Promise.all([loadEmailBranding(agencyId), loadMessageCopy(agencyId)]);
+  const lang = await creatorLangFor({ email: to, agencyId });
+  const [branding, copy] = await Promise.all([loadEmailBranding(agencyId), loadMessageCopy(agencyId, { lang })]);
   const email = composeChangesEmail(
     copy["request.changes"],
     {
@@ -646,9 +658,10 @@ export async function sendRevisionRequestEmail({
       requestTitle,
       feedback,
       link: portalLink,
-      ...(await lookedUpFillIns(copy["request.changes"], { link: portalLink })),
+      ...(await lookedUpFillIns(copy["request.changes"], { link: portalLink, lang })),
     },
-    branding
+    branding,
+    lang
   );
   return send(to, email, branding);
 }
@@ -667,7 +680,8 @@ export async function sendNewRequestEmail({
   portalLink: string;
   agencyId?: string;
 }) {
-  const [branding, copy] = await Promise.all([loadEmailBranding(agencyId), loadMessageCopy(agencyId)]);
+  const lang = await creatorLangFor({ email: to, agencyId });
+  const [branding, copy] = await Promise.all([loadEmailBranding(agencyId), loadMessageCopy(agencyId, { lang })]);
   const email = composeNewRequestEmail(
     copy["request.new"],
     {
@@ -678,9 +692,10 @@ export async function sendNewRequestEmail({
       requestCount: "1",
       dueDate: "",
       link: portalLink,
-      ...(await lookedUpFillIns(copy["request.new"], { link: portalLink })),
+      ...(await lookedUpFillIns(copy["request.new"], { link: portalLink, lang })),
     },
-    branding
+    branding,
+    { lang }
   );
   return send(to, email, branding);
 }
@@ -696,28 +711,29 @@ export async function sendPasswordResetEmail({
   resetLink: string;
   agencyId?: string;
 }) {
+  const lang = await creatorLangFor({ email: to, agencyId });
+  const t = translator(lang);
   const branding = await loadEmailBranding(agencyId);
-  const subject = `Reset your ${BRAND.name} portal password`;
+  const subject = t("Reset your {brand} portal password", { brand: BRAND.name });
+  const first = smsFirstName(creatorName);
 
   const content = `
-    ${p(`Hi ${escapeHtml(smsFirstName(creatorName))}, we got a request to reset the password for your portal account. Choose a new one here:`)}
-    ${ctaButton(resetLink, "Reset password")}
-    ${linkFallback(resetLink)}
-    ${note(`This link expires in 24 hours.`)}
-    ${note(`Didn't ask for this? You can ignore this email; your password stays the same.`)}
+    ${p(escapeHtml(t("Hi {name}, we got a request to reset the password for your portal account. Choose a new one here:", { name: first })))}
+    ${ctaButton(resetLink, t("Reset password"))}
+    ${linkFallback(resetLink, lang)}
+    ${note(escapeHtml(t("This link expires in 24 hours.")))}
+    ${note(escapeHtml(t("Didn't ask for this? You can ignore this email; your password stays the same.")))}
   `;
 
-  const html = renderEmail({ subject, branding, heading: "Reset your password", content });
+  const html = renderEmail({ subject, branding, heading: t("Reset your password"), content, lang });
 
-  const text = `
-Hi ${smsFirstName(creatorName)}, we got a request to reset the password for your portal account.
-
-Reset your password here: ${resetLink}
-
-This link expires in 24 hours.
-
-Didn't ask for this? You can ignore this email; your password stays the same.
-  `.trim() + textFooter(branding);
+  const text =
+    [
+      t("Hi {name}, we got a request to reset the password for your portal account.", { name: first }),
+      t("Reset your password here: {link}", { link: resetLink }),
+      t("This link expires in 24 hours."),
+      t("Didn't ask for this? You can ignore this email; your password stays the same."),
+    ].join("\n\n") + textFooter(branding, lang);
 
   return sendEmail({ to, subject, html, text, fromName: branding.fromName, replyTo: branding.replyTo ?? undefined });
 }
@@ -740,54 +756,62 @@ export async function sendBatchedReminderEmail({
   portalLink: string;
   agencyId?: string;
 }) {
+  const lang = await creatorLangFor({ email: to, agencyId });
+  const t = translator(lang);
   const branding = await loadEmailBranding(agencyId);
   const overdueCount = requests.filter((r) => r.daysUntilDue < 0).length;
   const dueTodayCount = requests.filter((r) => r.daysUntilDue === 0).length;
   const upcomingCount = requests.filter((r) => r.daysUntilDue > 0).length;
 
   const summary = [
-    overdueCount ? `${overdueCount} overdue` : "",
-    dueTodayCount ? `${dueTodayCount} due today` : "",
-    upcomingCount ? `${upcomingCount} coming up` : "",
+    overdueCount ? t("{n} overdue", { n: overdueCount }) : "",
+    dueTodayCount ? t("{n} due today", { n: dueTodayCount }) : "",
+    upcomingCount ? t("{n} coming up", { n: upcomingCount }) : "",
   ]
     .filter(Boolean)
     .join(", ");
 
-  const subject = `Reminder: ${requests.length} content requests waiting (${summary})`;
-  const statusText = (d: number) =>
-    d < 0 ? `${Math.abs(d)} day${Math.abs(d) !== 1 ? "s" : ""} overdue` : d === 0 ? "Due today" : `Due in ${d} day${d !== 1 ? "s" : ""}`;
+  const subject = t("Reminder: {n} content requests waiting ({summary})", { n: requests.length, summary });
+  const statusText = (d: number) => {
+    if (d === 0) return t("Due today");
+    const n = Math.abs(d);
+    if (d < 0) return capitalize(reminderUrgencyText(d, lang));
+    return t(n === 1 ? "Due in 1 day" : "Due in {n} days", { n });
+  };
+  const dueText = (req: { dueDate: string }) => dueTextIn(req.dueDate, lang);
 
   const list = requests
     .map((req) =>
       requestTile({
         title: req.title,
-        meta: `${statusText(req.daysUntilDue)} · ${req.dueDate}`,
-        chip: req.daysUntilDue < 0 ? chip("overdue") : undefined,
+        meta: `${statusText(req.daysUntilDue)} · ${dueText(req)}`,
+        chip: req.daysUntilDue < 0 ? chip("overdue", lang) : undefined,
       })
     )
     .join("");
 
+  const greeting = t("Hi {name}, here's what's waiting for you:", { name: smsFirstName(creatorName) });
   const content = `
-    ${p(`Hi ${escapeHtml(smsFirstName(creatorName))}, here's what's waiting for you:`)}
+    ${p(escapeHtml(greeting))}
     ${list}
-    ${ctaButton(portalLink, "See all requests")}
+    ${ctaButton(portalLink, t("See all requests"))}
   `;
 
   const html = renderEmail({
     subject,
     branding,
-    heading: `${requests.length} to wrap up`,
-    coverFoot: escapeHtml(summary.charAt(0).toUpperCase() + summary.slice(1)),
+    heading: t("{n} to wrap up", { n: requests.length }),
+    coverFoot: escapeHtml(capitalize(summary)),
     content,
+    lang,
   });
 
-  const text = `
-Hi ${smsFirstName(creatorName)}, here's what's waiting for you:
-
-${requests.map((req) => `- ${req.title}: ${statusText(req.daysUntilDue)} (${req.dueDate})`).join("\n")}
-
-See all requests: ${portalLink}
-  `.trim() + textFooter(branding);
+  const text =
+    [
+      greeting,
+      requests.map((req) => `- ${req.title}: ${statusText(req.daysUntilDue)} (${dueText(req)})`).join("\n"),
+      `${t("See all requests")}: ${portalLink}`,
+    ].join("\n\n") + textFooter(branding, lang);
 
   return sendEmail({ to, subject, html, text, fromName: branding.fromName, replyTo: branding.replyTo ?? undefined });
 }

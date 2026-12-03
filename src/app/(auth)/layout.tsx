@@ -1,11 +1,15 @@
 import Image from "next/image";
 import { BRAND } from "@/lib/brand";
+import { AuthLanguagePicker, AuthTagline } from "./auth-language";
 
 /**
  * Sign-in, reset and register share this frame. On a desktop the left half is
  * a typeset cover in the Title Wall world: the product's name set as display
  * lettering on a tile that fades into the ground. On a phone the cover folds
  * into a short bar above the form.
+ *
+ * The language picker sits top-right: in the phone bar, or at the top of the
+ * form column on a desktop (level with the cover's mark).
  */
 export default function AuthLayout({
   children,
@@ -33,7 +37,8 @@ export default function AuthLayout({
           className="h-9 w-9 object-contain invert"
           priority
         />
-        <p className="text-lg font-bold tracking-tight">{BRAND.productName}</p>
+        <p className="min-w-0 truncate text-lg font-bold tracking-tight">{BRAND.productName}</p>
+        <AuthLanguagePicker className="ml-auto shrink-0" />
       </div>
 
       {/* Desktop: the cover */}
@@ -54,7 +59,7 @@ export default function AuthLayout({
               {BRAND.productName}
             </p>
             <p className="mt-6 max-w-md text-lg leading-relaxed text-ink-2">
-              Requests, uploads and review for {BRAND.name} and its creators, in one place.
+              <AuthTagline />
             </p>
           </div>
 
@@ -65,7 +70,8 @@ export default function AuthLayout({
       </div>
 
       {/* The form */}
-      <div className="flex flex-1 items-start justify-center overflow-y-auto px-6 py-8 md:items-center lg:p-12">
+      <div className="relative flex flex-1 items-start justify-center overflow-y-auto px-6 py-8 md:items-center lg:p-12">
+        <AuthLanguagePicker className="absolute right-12 top-12 hidden lg:inline-flex xl:right-16 xl:top-16" />
         <div className="w-full max-w-md space-y-6">{children}</div>
       </div>
 

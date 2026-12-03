@@ -2,6 +2,8 @@
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import { toast } from "sonner";
+import { useLang } from "@/components/i18n/language-provider";
+import { uploadErrorWords } from "@/components/uploads/upload-queue";
 import { MAX_FILE_SIZE, isAllowedFileType, resolveMimeType } from "@/lib/file-utils";
 import { extractVideoThumbnail, isVideoFile } from "@/lib/video-thumbnail";
 import {
@@ -198,6 +200,8 @@ export function useFileUpload({
   getAuthHeaders,
   nudgeWhenPaused = false,
 }: UseFileUploadOptions): UseFileUploadReturn {
+  // Toasts in the creator's language (the dashboard pins English)
+  const { t } = useLang();
   const [queue, setQueue] = useState<QueuedFile[]>([]);
   const activeUploadsRef = useRef<Set<string>>(new Set());
   const processingRef = useRef(false);
@@ -225,7 +229,7 @@ export function useFileUpload({
     for (const file of fileArray) {
       const error = validateFile(file);
       if (error) {
-        toast.error(`${file.name}: ${error}`);
+        toast.error(t("{name}: {error}", { name: file.name, error: uploadErrorWords(error, t) }));
         continue;
       }
 
@@ -242,7 +246,7 @@ export function useFileUpload({
     if (newQueueItems.length > 0) {
       setQueue((prev) => [...prev, ...newQueueItems]);
     }
-  }, [validateFile]);
+  }, [validateFile, t]);
 
   // Build auth headers (creator token + any caller-provided headers)
   const buildAuthHeaders = useCallback((): Record<string, string> => {
@@ -332,7 +336,7 @@ export function useFileUpload({
                 : f
             )
           );
-          toast.success(`${queuedFile.file.name} uploaded`);
+          toast.success(t("{name} uploaded", { name: queuedFile.file.name }));
 
           // Generate and upload a thumbnail for videos (async, non-blocking).
           if (isVideoFile(queuedFile.file) && uploadId) {
@@ -358,7 +362,7 @@ export function useFileUpload({
       });
       xhr.send(formData);
     });
-  }, [requestId, getAuthHeaders, onUploadComplete]);
+  }, [requestId, getAuthHeaders, onUploadComplete, t]);
 
   // Upload a large file via resumable S3 multipart upload
   const uploadFileMultipartFlow = useCallback(async (queuedFile: QueuedFile): Promise<void> => {
@@ -420,7 +424,7 @@ export function useFileUpload({
         )
       );
 
-      toast.success(`Uploaded ${queuedFile.file.name}`);
+      toast.success(t("Uploaded {name}", { name: queuedFile.file.name }));
 
       if (isVideoFile(queuedFile.file) && result.dbUploadId) {
         generateAndUploadThumbnail(queuedFile.file, result.dbUploadId, headers, token);
@@ -464,10 +468,10 @@ export function useFileUpload({
 
       const errorMessage = error instanceof Error ? error.message : "Upload failed";
       setQueue((prev) => prev.map((f) => (f.id === queuedFile.id ? failed(f, errorMessage) : f)));
-      if (!quietFailure(queuedFile, errorMessage)) toast.error(`${queuedFile.file.name}: ${errorMessage}`);
+      if (!quietFailure(queuedFile, errorMessage)) toast.error(t("{name}: {error}", { name: queuedFile.file.name, error: uploadErrorWords(errorMessage, t) }));
       onError?.(queuedFile, errorMessage);
     }
-  }, [requestId, getAuthHeaders, onUploadComplete, onError, uploadFileLocal]);
+  }, [requestId, getAuthHeaders, onUploadComplete, onError, uploadFileLocal, t]);
 
   // Upload a single file
   const uploadFile = useCallback(async (queuedFile: QueuedFile): Promise<void> => {
@@ -601,7 +605,7 @@ export function useFileUpload({
         )
       );
 
-      toast.success(`Uploaded ${queuedFile.file.name}`);
+      toast.success(t("Uploaded {name}", { name: queuedFile.file.name }));
 
       // Generate and upload thumbnail for videos (async, non-blocking)
       if (isVideoFile(queuedFile.file) && uploadId) {
@@ -632,10 +636,10 @@ export function useFileUpload({
       // Handle error with retry logic
       setQueue((prev) => prev.map((f) => (f.id === queuedFile.id ? failed(f, errorMessage) : f)));
 
-      if (!quietFailure(queuedFile, errorMessage)) toast.error(`${queuedFile.file.name}: ${errorMessage}`);
+      if (!quietFailure(queuedFile, errorMessage)) toast.error(t("{name}: {error}", { name: queuedFile.file.name, error: uploadErrorWords(errorMessage, t) }));
       onError?.(queuedFile, errorMessage);
     }
-  }, [requestId, getAuthHeaders, onUploadComplete, onError, uploadFileLocal, uploadFileMultipartFlow]);
+  }, [requestId, getAuthHeaders, onUploadComplete, onError, uploadFileLocal, uploadFileMultipartFlow, t]);
 
   // Process upload queue
   const processQueue = useCallback(async () => {
@@ -737,11 +741,11 @@ export function useFileUpload({
             : f
         );
       } else if (file) {
-        toast.error(`${file.file.name}: Maximum retry attempts reached`);
+        toast.error(t("{name}: {error}", { name: file.file.name, error: t("Maximum retry attempts reached") }));
       }
       return prev;
     });
-  }, [maxRetries]);
+  }, [maxRetries, t]);
 
   // Cancel file upload
   const cancelFile = useCallback((fileId: string) => {

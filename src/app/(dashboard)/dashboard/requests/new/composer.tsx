@@ -541,7 +541,14 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
         }
       : null;
     // creatorName labels the preview for staff; nameTheySee is what the creator's own screen shows
-    return { request, creatorName: previewCreator?.name, nameTheySee: previewCreator ? nameTheySee(previewCreator) : undefined, customPay };
+    return {
+      request,
+      creatorName: previewCreator?.name,
+      nameTheySee: previewCreator ? nameTheySee(previewCreator) : undefined,
+      customPay,
+      // In their language, as their phone will show it
+      language: previewCreator?.language ?? null,
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- customFor follows previewCreator, template and title, all listed
   }, [title, description, dueDate, reqExamples, fields, previewCreator, saleCents, template?.id]);
 

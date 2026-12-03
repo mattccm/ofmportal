@@ -34,6 +34,7 @@ import { PendingSyncPanel } from '@/components/offline/pending-sync-panel';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import Link from 'next/link';
+import { useLang } from '@/components/i18n/language-provider';
 
 // Types
 
@@ -57,6 +58,7 @@ function formatBytes(bytes: number): string {
 // Main Page Component
 
 export default function OfflinePage() {
+  const { t, locale } = useLang();
   const {
     isOffline,
     isOnline,
@@ -143,26 +145,26 @@ export default function OfflinePage() {
   const capabilities: OfflineCapability[] = [
     {
       icon: <FileText className="h-5 w-5" />,
-      title: 'View Cached Requests',
-      description: 'Browse requests you have previously viewed',
+      title: t('View Cached Requests'),
+      description: t('Browse requests you have previously viewed'),
       available: true,
     },
     {
       icon: <Upload className="h-5 w-5" />,
-      title: 'Queue Uploads',
-      description: 'Save files to upload when back online',
+      title: t('Queue Uploads'),
+      description: t('Save files to upload when back online'),
       available: true,
     },
     {
       icon: <MessageSquare className="h-5 w-5" />,
-      title: 'Draft Messages',
-      description: 'Write messages and comments to send later',
+      title: t('Draft Messages'),
+      description: t('Write messages and comments to send later'),
       available: true,
     },
     {
       icon: <Clock className="h-5 w-5" />,
-      title: 'Background Sync',
-      description: 'Automatic sync when connection returns',
+      title: t('Background Sync'),
+      description: t('Automatic sync when connection returns'),
       available: true,
     },
   ];
@@ -174,12 +176,12 @@ export default function OfflinePage() {
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-4">
-              <Link href="/" aria-label="Back" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors">
+              <Link href="/" aria-label={t('Back')} className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors">
                 <ArrowLeft className="h-4 w-4" />
-                <span className="hidden sm:inline">Back</span>
+                <span className="hidden sm:inline">{t('Back')}</span>
               </Link>
               <div className="h-6 w-px bg-border hidden sm:block" />
-              <h1 className="font-semibold">Offline Mode</h1>
+              <h1 className="font-semibold">{t('Offline Mode')}</h1>
             </div>
 
             <div className="flex items-center gap-3">
@@ -187,13 +189,13 @@ export default function OfflinePage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setShowSettings(!showSettings)}
-                aria-label="Settings"
+                aria-label={t('Settings')}
               >
                 <Settings className="h-4 w-4 mr-2" />
-                <span className="hidden sm:inline">Settings</span>
+                <span className="hidden sm:inline">{t('Settings')}</span>
               </Button>
               <Button variant="ghost" size="icon" asChild>
-                <Link href="/" aria-label="Home">
+                <Link href="/" aria-label={t('Home')}>
                   <Home className="h-5 w-5" />
                 </Link>
               </Button>
@@ -229,21 +231,22 @@ export default function OfflinePage() {
                 </div>
                 <div>
                   <h2 className="text-xl font-semibold">
-                    {isOffline ? 'You are offline' : 'You are online'}
+                    {t(isOffline ? 'You are offline' : 'You are online')}
                   </h2>
                   <p className="text-muted-foreground">
                     {isOffline
-                      ? 'Some features are limited. Your changes will sync when connected.'
+                      ? t('Some features are limited. Your changes will sync when connected.')
                       : pendingActions > 0
-                      ? `${pendingActions} items pending sync`
-                      : 'All changes are synced'}
+                      ? t(pendingActions === 1 ? '1 item pending sync' : '{n} items pending sync', { n: pendingActions })
+                      : t('All changes are synced')}
                   </p>
                   {lastSyncedAt && (
                     <p className="text-sm text-muted-foreground mt-1">
-                      Last synced:{' '}
-                      {lastSyncedAt.toLocaleString('en-US', {
-                        dateStyle: 'short',
-                        timeStyle: 'short',
+                      {t('Last synced: {time}', {
+                        time: lastSyncedAt.toLocaleString(locale, {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        }),
                       })}
                     </p>
                   )}
@@ -260,12 +263,12 @@ export default function OfflinePage() {
                     {isChecking ? (
                       <>
                         <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                        Checking...
+                        {t('Checking...')}
                       </>
                     ) : (
                       <>
                         <RefreshCw className="h-4 w-4 mr-2" />
-                        Retry Connection
+                        {t('Retry Connection')}
                       </>
                     )}
                   </Button>
@@ -277,12 +280,12 @@ export default function OfflinePage() {
                     {isSyncing ? (
                       <>
                         <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                        Syncing...
+                        {t('Syncing...')}
                       </>
                     ) : (
                       <>
                         <Cloud className="h-4 w-4 mr-2" />
-                        Sync Now
+                        {t('Sync Now')}
                       </>
                     )}
                   </Button>
@@ -298,21 +301,21 @@ export default function OfflinePage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Settings className="h-5 w-5" />
-                Offline Settings
+                {t('Offline Settings')}
               </CardTitle>
               <CardDescription>
-                Configure how offline mode works for you
+                {t('Configure how offline mode works for you')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
-                  <Label htmlFor="auto-sync">Auto Sync</Label>
+                  <Label htmlFor="auto-sync">{t('Auto Sync')}</Label>
                   <p className="text-sm text-muted-foreground">
-                    Automatically sync when connection returns
+                    {t('Automatically sync when connection returns')}
                   </p>
                 </div>
-                <Switch aria-label="Auto Sync"
+                <Switch aria-label={t('Auto Sync')}
                   id="auto-sync"
                   checked={autoSync}
                   onCheckedChange={handleToggleAutoSync}
@@ -321,12 +324,12 @@ export default function OfflinePage() {
 
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
-                  <Label htmlFor="notify-sync">Sync Notifications</Label>
+                  <Label htmlFor="notify-sync">{t('Sync Notifications')}</Label>
                   <p className="text-sm text-muted-foreground">
-                    Show notifications when sync completes
+                    {t('Show notifications when sync completes')}
                   </p>
                 </div>
-                <Switch aria-label="Sync Notifications"
+                <Switch aria-label={t('Sync Notifications')}
                   id="notify-sync"
                   checked={notifyOnSync}
                   onCheckedChange={handleToggleNotifications}
@@ -340,9 +343,9 @@ export default function OfflinePage() {
                       <HardDrive className="h-5 w-5 text-muted-foreground" />
                     </div>
                     <div>
-                      <p className="font-medium">Cache Size</p>
+                      <p className="font-medium">{t('Cache Size')}</p>
                       <p className="text-sm text-muted-foreground">
-                        {formatBytes(cacheSize)} used
+                        {t('{size} used', { size: formatBytes(cacheSize) })}
                       </p>
                     </div>
                   </div>
@@ -358,10 +361,10 @@ export default function OfflinePage() {
                       ) : prunedCount !== null ? (
                         <>
                           <CheckCircle2 className="h-4 w-4 mr-2 text-success" />
-                          Pruned {prunedCount}
+                          {t('Pruned {n}', { n: prunedCount })}
                         </>
                       ) : (
-                        'Prune Expired'
+                        t('Prune Expired')
                       )}
                     </Button>
                     <Button
@@ -376,7 +379,7 @@ export default function OfflinePage() {
                       ) : (
                         <>
                           <Trash2 className="h-4 w-4 mr-2" />
-                          Clear All
+                          {t('Clear All')}
                         </>
                       )}
                     </Button>
@@ -389,7 +392,7 @@ export default function OfflinePage() {
 
         {/* Offline Capabilities */}
         <div>
-          <h3 className="text-lg font-semibold mb-4">Available Offline</h3>
+          <h3 className="text-lg font-semibold mb-4">{t('Available Offline')}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {capabilities.map((capability, index) => (
               <Card key={index} className="relative">
@@ -426,14 +429,14 @@ export default function OfflinePage() {
         {/* Pending Sync Panel */}
         {pendingActions > 0 && (
           <div>
-            <h3 className="text-lg font-semibold mb-4">Pending Items</h3>
+            <h3 className="text-lg font-semibold mb-4">{t('Pending Items')}</h3>
             <PendingSyncPanel maxHeight="300px" />
           </div>
         )}
 
         {/* Cached Requests */}
         <div>
-          <h3 className="text-lg font-semibold mb-4">Cached Requests</h3>
+          <h3 className="text-lg font-semibold mb-4">{t('Cached Requests')}</h3>
           <OfflineRequestViewer maxHeight="400px" />
         </div>
 
@@ -445,35 +448,32 @@ export default function OfflinePage() {
                 <AlertCircle className="h-5 w-5" />
               </div>
               <div>
-                <h4 className="font-semibold">How Offline Mode Works</h4>
+                <h4 className="font-semibold">{t('How Offline Mode Works')}</h4>
                 <ul className="mt-2 space-y-2 text-sm text-muted-foreground">
                   <li className="flex items-start gap-2">
                     <span className="text-primary">1.</span>
                     <span>
-                      Content you view while online is automatically cached for
-                      offline access.
+                      {t('Content you view while online is automatically cached for offline access.')}
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="text-primary">2.</span>
                     <span>
-                      Actions like uploads and messages are queued and will sync
-                      when you reconnect.
+                      {t('Actions like uploads and messages are queued and will sync when you reconnect.')}
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="text-primary">3.</span>
                     <span>
-                      Cached content may be outdated. Always verify important
-                      information when online.
+                      {t('Cached content may be outdated. Always verify important information when online.')}
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="text-primary">4.</span>
                     <span>
-                      Install the app for the best offline experience with larger
-                      cache storage.
+                      {t('Install the app for the best offline experience with larger cache storage.')}
                     </span>
+
                   </li>
                 </ul>
               </div>

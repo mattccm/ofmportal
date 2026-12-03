@@ -20,6 +20,7 @@
  */
 
 import { addDaysToKey, daysBetweenKeys, isDayKey, type DayKey } from "./due";
+import { listOf, translator, type Lang } from "./i18n";
 
 export const PAY_TYPES = ["salary", "commission", "other"] as const;
 export type PayType = (typeof PAY_TYPES)[number];
@@ -121,11 +122,16 @@ export function customSteps(
   ];
 }
 
-/** "within 3 days 30%, within 7 days 25%, later 20%" */
-export function customsWords(terms: Pick<Customs, "tiers" | "laterPercent">): string {
+/** "within 3 days 30%, within 7 days 25%, later 20%" (`lang`: the creator's words) */
+export function customsWords(terms: Pick<Customs, "tiers" | "laterPercent">, lang: Lang = "en"): string {
+  const t = translator(lang);
   const tiers = [...terms.tiers].sort((a, b) => a.withinDays - b.withinDays);
-  const parts = tiers.map((t) => `${fmtPercent(t.percent)} if delivered within ${t.withinDays} day${t.withinDays === 1 ? "" : "s"}`);
-  parts.push(`${fmtPercent(terms.laterPercent)} after that`);
+  const parts = tiers.map((x) =>
+    x.withinDays === 1
+      ? t("{percent} if delivered within 1 day", { percent: fmtPercent(x.percent) })
+      : t("{percent} if delivered within {n} days", { percent: fmtPercent(x.percent), n: x.withinDays })
+  );
+  parts.push(t("{percent} after that", { percent: fmtPercent(terms.laterPercent) }));
   return parts.join(", ");
 }
 
@@ -607,25 +613,45 @@ function ordinal(n: number): string {
   return `${n}${suffix}`;
 }
 
-/** "the 1st and 15th", "the last day", "Mondays" */
-export function paydaysWords(r: Pick<Rate, "per" | "payDays">): string {
+// Spanish paydays: "los lunes", "el 1 y el 15", "el último día"
+const WEEKDAYS_PLURAL_ES = ["los domingos", "los lunes", "los martes", "los miércoles", "los jueves", "los viernes", "los sábados"];
+
+/** "the 1st and 15th", "the last day", "Mondays" (Spanish: "el 1 y el 15", "el último día", "los lunes") */
+export function paydaysWords(r: Pick<Rate, "per" | "payDays">, lang: Lang = "en"): string {
   if (!r.payDays.length) return "";
+  if (lang === "es") {
+    if (r.per === "week") return WEEKDAYS_PLURAL_ES[r.payDays[0]];
+    return listOf("es", r.payDays.map((d) => (d >= 31 ? "el último día" : `el ${d}`)));
+  }
   if (r.per === "week") return `${WEEKDAY_NAMES[r.payDays[0]]}s`;
   const parts = r.payDays.map(ordinal);
   return `the ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0]}`;
 }
 
-/** "$800.00 a month, +$50.00 every month up to $1,600.00, paid on the 1st and 15th" */
-export function rateWords(r: Rate): string {
-  const parts = [`${money(r.amount, r.currency)} a ${r.per}`];
+/** "$800.00 a month, +$50.00 every month up to $1,600.00, paid on the 1st and 15th" (`lang`: the creator's words) */
+export function rateWords(r: Rate, lang: Lang = "en"): string {
+  const t = translator(lang);
+  const amount = money(r.amount, r.currency);
+  const parts = [r.per === "month" ? t("{amount} a month", { amount }) : t("{amount} a week", { amount })];
   if (r.raise) {
-    const every = r.raise.every === 1 ? `every ${r.raise.unit}` : `every ${r.raise.every} ${r.raise.unit}s`;
+    const n = r.raise.every;
+    const every =
+      r.raise.unit === "month"
+        ? n === 1
+          ? t("every month")
+          : t("every {n} months", { n })
+        : n === 1
+          ? t("every week")
+          : t("every {n} weeks", { n });
+    const step = money(r.raise.amount, r.currency);
     parts.push(
-      `+${money(r.raise.amount, r.currency)} ${every}${r.raise.upTo != null ? ` up to ${money(r.raise.upTo, r.currency)}` : ""}`
+      r.raise.upTo != null
+        ? t("+{amount} {every} up to {max}", { amount: step, every, max: money(r.raise.upTo, r.currency) })
+        : t("+{amount} {every}", { amount: step, every })
     );
   }
-  const days = paydaysWords(r);
-  if (days) parts.push(`paid on ${days}`);
+  const days = paydaysWords(r, lang);
+  if (days) parts.push(t("paid on {days}", { days }));
   return parts.join(", ");
 }
 
@@ -633,16 +659,18 @@ export function fmtPercent(n: number): string {
   return `${Number.isInteger(n) ? n : n.toFixed(1).replace(/\.0$/, "")}%`;
 }
 
-/** Plain words for one step: "Overdue", "1 week overdue", "2 weeks or more overdue" */
-export function stepLabel(step: number, rules: Pick<Accountability, "steps" | "repeatLast">): string {
+/** Plain words for one step: "Overdue", "1 week overdue", "2 weeks or more overdue" (`lang`: the creator's words) */
+export function stepLabel(step: number, rules: Pick<Accountability, "steps" | "repeatLast">, lang: Lang = "en"): string {
+  const t = translator(lang);
   const last = step === rules.steps.length - 1 && rules.repeatLast;
-  if (step === 0) return last ? "Overdue, every week" : "Overdue";
-  const weeks = `${step} week${step === 1 ? "" : "s"}`;
-  return last ? `${weeks} or more overdue` : `${weeks} overdue`;
+  if (step === 0) return last ? t("Overdue, every week") : t("Overdue");
+  if (step === 1) return last ? t("1 week or more overdue") : t("1 week overdue");
+  return last ? t("{n} weeks or more overdue", { n: step }) : t("{n} weeks overdue", { n: step });
 }
 
-/** How late a strike was, in words: "late", "a week late", "3 weeks late" */
-export function lateWords(weeksLate: number): string {
-  if (weeksLate === 0) return "overdue";
-  return weeksLate === 1 ? "a week overdue" : `${weeksLate} weeks overdue`;
+/** How late a strike was, in words: "late", "a week late", "3 weeks late" (`lang`: the creator's words) */
+export function lateWords(weeksLate: number, lang: Lang = "en"): string {
+  const t = translator(lang);
+  if (weeksLate === 0) return t("overdue");
+  return weeksLate === 1 ? t("a week overdue") : t("{n} weeks overdue", { n: weeksLate });
 }

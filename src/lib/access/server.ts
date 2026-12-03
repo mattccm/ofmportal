@@ -286,7 +286,7 @@ export const CREATOR_FIELDS: Record<string, string[]> = {
   "creatorInfo.phone": ["phone"],
   "creatorInfo.notes": ["notes", "personalNotes"],
   "creatorInfo.location": ["timezone", "location"],
-  "creatorInfo.preferences": ["contentPreferences", "preferredContact", "communicationPreferences"],
+  "creatorInfo.preferences": ["contentPreferences", "preferredContact", "communicationPreferences", "language"],
   "creatorInfo.content": ["uploads", "mediaItems"],
   "creatorInfo.activity": ["lastLoginAt", "lastActiveAt", "lastSeenAt"],
   "creatorInfo.portalName": ["portalName"],

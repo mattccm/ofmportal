@@ -4,6 +4,7 @@ import * as React from "react";
 import { Moon } from "lucide-react";
 import type { Theme } from "@/components/theme/theme-provider";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n/language-provider";
 
 /**
  * CCM Portal uses one dark theme, so there is nothing to toggle. These exports
@@ -30,10 +31,11 @@ interface ThemeSwitcherProps {
 
 /** Settings row: states the one theme instead of offering a choice. */
 export function ThemeSwitcher({ className }: ThemeSwitcherProps) {
+  const t = useT();
   return (
     <p className={cn("flex items-center gap-2 text-sm text-muted-foreground", className)}>
       <Moon className="h-4 w-4 text-icon" aria-hidden="true" />
-      CCM Portal uses one dark theme.
+      {t("CCM Portal uses one dark theme.")}
     </p>
   );
 }

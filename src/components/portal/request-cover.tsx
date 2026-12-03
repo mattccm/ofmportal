@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Countdown, FieldStrip, formatDue, type FieldSummary } from "@/components/title-wall";
 import { cn } from "@/lib/utils";
+import { useLang } from "@/components/i18n/language-provider";
 
 export interface RequestCoverProps {
   title: string;
@@ -55,6 +56,7 @@ export function RequestCover({
   children,
   className,
 }: RequestCoverProps) {
+  const { lang } = useLang();
   const H = headingLevel;
   const len = title.length <= 18 ? "s" : title.length <= 30 ? "m" : "l";
   const big = size === "lg";
@@ -89,7 +91,7 @@ export function RequestCover({
         ) : due ? (
           <div className="mt-4">
             <Countdown due={due} completedAt={completedAt} size={completedAt ? "sm" : "lg"} />
-            <p className="mt-0.5 text-[14px] leading-normal text-ink-2">{formatDue(dueOn ?? due)}</p>
+            <p className="mt-0.5 text-[14px] leading-normal text-ink-2">{formatDue(dueOn ?? due, lang)}</p>
           </div>
         ) : null}
 

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
+import { rich, useLang } from "@/components/i18n/language-provider";
 
 // Support address for error pages; nothing renders when it is unset
 const ENV_SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || null;
@@ -74,7 +75,9 @@ function ActionButton({
 
 /**
  * Branded error / not-found card shared by every error boundary in the app.
- * Uses design tokens only (the one dark Title Wall theme).
+ * Uses design tokens only (the one dark Title Wall theme). Callers pass their
+ * title, message and labels already translated; the card's own lines follow
+ * the page's language (English on the dashboard, which pins it).
  */
 export function ErrorShell({
   title,
@@ -88,6 +91,7 @@ export function ErrorShell({
   fullScreen = false,
   children,
 }: ErrorShellProps) {
+  const { t } = useLang();
   const support = supportEmail?.trim() || ENV_SUPPORT_EMAIL;
 
   return (
@@ -114,7 +118,7 @@ export function ErrorShell({
             {/* the status (e.g. "404") reads after the heading, never above it */}
             {eyebrow && <p className="mt-1 text-[13px] text-muted-foreground">{eyebrow}</p>}
             {digest && (
-              <p className="mt-2 break-all font-mono text-xs text-muted-foreground">Error ID: {digest}</p>
+              <p className="mt-2 break-all font-mono text-xs text-muted-foreground">{t("Error ID: {id}", { id: digest })}</p>
             )}
           </CardHeader>
 
@@ -146,11 +150,15 @@ export function ErrorShell({
 
         {support && (
           <p className="mt-6 text-center text-xs text-muted-foreground">
-            Still stuck? Email{" "}
-            <a href={`mailto:${support}`} className="text-foreground underline decoration-ctl-hi underline-offset-3 hover:decoration-ink">
-              {support}
-            </a>
+            {rich(t("Still stuck? Email {email}"), {
+              email: (
+                <a href={`mailto:${support}`} className="text-foreground underline decoration-ctl-hi underline-offset-3 hover:decoration-ink">
+                  {support}
+                </a>
+              ),
+            })}
           </p>
+
         )}
       </div>
     </div>

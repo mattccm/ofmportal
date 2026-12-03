@@ -7,6 +7,8 @@ import { getCreatorSession, clearCreatorSession, hasCreatorSessionIndicator, set
 import { setCreatorCookie, clearCreatorCookie } from "@/lib/creator-cookies";
 import { CreatorChrome } from "@/components/portal/creator-chrome";
 import { isStandalone } from "@/components/portal/phone-setup";
+import { useLang } from "@/components/i18n/language-provider";
+import { readLang } from "@/lib/i18n";
 
 /** The schema default; a creator still on it gets their browser's time zone saved */
 const DEFAULT_CREATOR_TIMEZONE = "America/New_York";
@@ -108,6 +110,9 @@ function CreatorLayoutInner({ children }: { children: React.ReactNode }) {
   } | null>(null);
   // Every moment on the creator's screens reads in their own time zone
   const [viewerTz, setViewerTz] = useState<string>("UTC");
+  // And in their own language: this device's until their saved one arrives
+  const { lang, setLang, t } = useLang();
+  const deviceLang = useRef(lang);
 
   // Helper to get cookie value
   const getCookie = useCallback((name: string): string | null => {
@@ -333,6 +338,21 @@ function CreatorLayoutInner({ children }: { children: React.ReactNode }) {
             }
             setViewerTz(tz);
 
+            // Their language: the one saved on them, else this phone's, saved
+            // now so their emails and texts follow it too
+            const savedLang = readLang(data.language);
+            if (savedLang) {
+              setLang(savedLang);
+            } else {
+              fetch("/api/portal/profile", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json", "x-creator-token": token! },
+                body: JSON.stringify({ language: deviceLang.current }),
+              }).catch(() => {
+                // Tried again next sign-in
+              });
+            }
+
             // Update the copies stored on this device with fresh data
             if (data.name) void refreshCachedCreatorName(creatorId!, data.name);
             if (data.avatar) {
@@ -366,7 +386,7 @@ function CreatorLayoutInner({ children }: { children: React.ReactNode }) {
         }
       })();
     });
-  }, [checkAndRestoreSession, router]);
+  }, [checkAndRestoreSession, router, setLang]);
 
   const handleLogout = async () => {
     const token = localStorage.getItem("creatorToken");
@@ -415,7 +435,7 @@ function CreatorLayoutInner({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background" role="status">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-ink-2 border-t-transparent motion-reduce:animate-none" />
-        <span className="sr-only">Loading your portal</span>
+        <span className="sr-only">{t("Loading your portal")}</span>
       </div>
     );
   }

@@ -4,6 +4,7 @@ import * as React from "react"
 import { Camera, Upload, X, Check, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { useLang } from "@/components/i18n/language-provider"
 import {
   generateInitials,
   getAvatarGradientStyle,
@@ -44,6 +45,7 @@ function CropDialog({
   onCrop: (croppedBase64: string) => void
   onCancel: () => void
 }) {
+  const { t } = useLang()
   const [crop, setCrop] = React.useState<CropArea>({ x: 0, y: 0, scale: 1 })
   const [imageSize, setImageSize] = React.useState<{ width: number; height: number } | null>(null)
   const [isDragging, setIsDragging] = React.useState(false)
@@ -207,20 +209,20 @@ function CropDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in">
       <div className="bg-card rounded-2xl shadow-2xl border border-border/50 p-6 max-w-md w-full mx-4 animate-fade-in">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold">Crop your photo</h3>
+          <h3 className="text-lg font-semibold">{t("Crop your photo")}</h3>
           <Button
             variant="ghost"
             size="icon"
             onClick={onCancel}
             className="h-8 w-8 rounded-full"
-            aria-label="Cancel cropping"
+            aria-label={t("Cancel cropping")}
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
 
         <p className="text-sm text-muted-foreground mb-4">
-          Drag to reposition. Scroll to zoom.
+          {t("Drag to reposition. Scroll to zoom.")}
         </p>
 
         {/* Crop preview */}
@@ -281,11 +283,11 @@ function CropDialog({
         {/* Actions */}
         <div className="flex gap-3">
           <Button variant="outline" onClick={onCancel} className="flex-1">
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button onClick={handleCrop} className="flex-1 btn-gradient">
             <Check className="h-4 w-4 mr-2" />
-            Apply
+            {t("Apply")}
           </Button>
         </div>
       </div>
@@ -355,6 +357,7 @@ export function AvatarUpload({
   disabled = false,
   className,
 }: AvatarUploadProps) {
+  const { t } = useLang()
   const [isDragging, setIsDragging] = React.useState(false)
   const [isUploading, setIsUploading] = React.useState(false)
   const [uploadProgress, setUploadProgress] = React.useState(0)
@@ -385,7 +388,7 @@ export function AvatarUpload({
     // Validate file
     const validation = validateAvatarFile(file)
     if (!validation.valid) {
-      setError(validation.error || "Invalid file")
+      setError(validation.error ? t(validation.error) : t("Invalid file"))
       return
     }
 
@@ -424,7 +427,7 @@ export function AvatarUpload({
         // Brief delay to show 100%
         await new Promise((resolve) => setTimeout(resolve, 300))
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Upload failed")
+        setError(err instanceof Error ? err.message : t("Upload failed"))
         setPreviewUrl(null)
       } finally {
         clearInterval(progressInterval)
@@ -463,7 +466,7 @@ export function AvatarUpload({
         await onRemove()
         setPreviewUrl(null)
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to remove avatar")
+        setError(err instanceof Error ? err.message : t("Failed to remove avatar"))
       }
     }
   }
@@ -494,7 +497,7 @@ export function AvatarUpload({
           {displayUrl ? (
             <img
               src={displayUrl}
-              alt={`${displayName} profile photo`}
+              alt={t("{name} profile photo", { name: displayName })}
               className="w-full h-full object-cover"
             />
           ) : (
@@ -579,7 +582,7 @@ export function AvatarUpload({
           className="text-xs"
         >
           <Upload className="h-3.5 w-3.5 mr-1.5" />
-          Upload photo
+          {t("Upload photo")}
         </Button>
         {displayUrl && onRemove && (
           <Button
@@ -593,14 +596,14 @@ export function AvatarUpload({
             className="text-xs text-muted-foreground hover:text-destructive"
           >
             <X className="h-3.5 w-3.5 mr-1.5" />
-            Remove
+            {t("Remove")}
           </Button>
         )}
       </div>
 
       {/* Helper text */}
       <p className="text-xs text-muted-foreground text-center">
-        Drag and drop or click to upload. JPG, PNG, GIF or WebP. Max 10MB.
+        {t("Drag and drop or click to upload. JPG, PNG, GIF or WebP. Max 10MB.")}
       </p>
 
       {/* Error message */}

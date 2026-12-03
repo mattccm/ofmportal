@@ -37,6 +37,9 @@ import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { HtmlContent } from "@/components/ui/html-content";
+import { useLang } from "@/components/i18n/language-provider";
+import { dateFnsLocale } from "@/lib/i18n/date-fns";
+import type { T } from "@/lib/i18n";
 
 interface RequestField {
   id?: string;
@@ -170,7 +173,7 @@ async function storeFingerprint(file: File, uploadId: string): Promise<void> {
 }
 
 // Map the check-duplicate API response onto the shape the warning UI renders
-function toDuplicateDisplayResult(result: FingerprintCheckResult): DuplicateCheckResult {
+function toDuplicateDisplayResult(result: FingerprintCheckResult, t: T): DuplicateCheckResult {
   const matches = result.matches.map((m) => ({
     type:
       m.matchType === "exact"
@@ -180,16 +183,16 @@ function toDuplicateDisplayResult(result: FingerprintCheckResult): DuplicateChec
           : ("similar_filename" as const),
     confidence: m.confidence / 100,
     existingUploadId: m.originalUploadId,
-    existingFileName: m.originalFileName || "Previous upload",
+    existingFileName: m.originalFileName || t("Previous upload"),
     existingFileSize: BigInt(m.originalFileSize ?? 0),
     existingCreatorId: "",
     existingRequestId: m.originalRequestId,
     existingUploadedAt: m.originalUploadedAt ? new Date(m.originalUploadedAt) : null,
     matchDetails: m.originalRequestName
-      ? `Submitted for "${m.originalRequestName}"`
+      ? t('Submitted for "{request}"', { request: m.originalRequestName })
       : m.hashMatch
-        ? "Identical file content"
-        : "Similar content",
+        ? t("Identical file content")
+        : t("Similar content"),
   }));
   return {
     isDuplicate: result.isDuplicate,
@@ -215,6 +218,12 @@ export function CreatorRequestView({
   const isPreview = !!preview;
   const router = useRouter();
   const tz = useViewerTimeZone();
+  const { t, lang } = useLang();
+  // fetchData reads the language without loading the request again when it changes
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const [loading, setLoading] = useState(true);
   const [request, setRequest] = useState<CreatorRequestData | null>(null);
   // A custom under their custom-request clause: what they earn by when
@@ -313,7 +322,8 @@ export function CreatorRequestView({
       setComments(data.comments || []);
     } catch (error) {
       console.error("Error fetching request:", error);
-      toast.error("This request didn't load. Check your connection.");
+      const t = tRef.current;
+      toast.error(t("This request didn't load. Check your connection."));
     } finally {
       setLoading(false);
     }
@@ -503,7 +513,12 @@ export function CreatorRequestView({
       }));
       setUploads((prev) => [...added, ...prev]);
       setRequest((r) => (r && r.status === "PENDING" ? { ...r, status: "IN_PROGRESS" } : r));
-      toast.success(`${added.length === 1 ? "File" : `${added.length} files`} added. In the preview nothing is uploaded.`);
+      const one = added.length === 1;
+      toast.success(
+        t(one ? "File added. In the preview nothing is uploaded." : "{n} files added. In the preview nothing is uploaded.", {
+          n: added.length,
+        })
+      );
       return;
     }
 
@@ -540,7 +555,7 @@ export function CreatorRequestView({
 
     if (alert) {
       setDuplicateAlertResult({
-        result: toDuplicateDisplayResult(alert.result),
+        result: toDuplicateDisplayResult(alert.result, t),
         fileName: alert.fileName,
       });
       setTimeout(() => setDuplicateAlertResult(null), 5000);
@@ -553,7 +568,7 @@ export function CreatorRequestView({
     if (flagged.length > 0 && flaggedResult) {
       setPendingFiles(flagged);
       setPendingFieldId(fieldId);
-      setDuplicateResult(toDuplicateDisplayResult(flaggedResult));
+      setDuplicateResult(toDuplicateDisplayResult(flaggedResult, t));
       setDuplicateDialogOpen(true);
     }
   };
@@ -566,7 +581,7 @@ export function CreatorRequestView({
         for (const u of uploads) if (u.fieldId) subs[u.fieldId] = { status: "SUBMITTED", submittedAt: new Date().toISOString() };
         return { ...r, status: "SUBMITTED", fieldSubmissions: subs };
       });
-      toast.success("Submitted for review. (Preview: nothing was sent.)");
+      toast.success(t("Submitted for review. (Preview: nothing was sent.)"));
       return;
     }
     setSubmitting(true);
@@ -583,10 +598,10 @@ export function CreatorRequestView({
         throw new Error("Failed to submit");
       }
 
-      toast.success("Submitted for review. You'll get a notification when it's reviewed.");
+      toast.success(t("Submitted for review. You'll get a notification when it's reviewed."));
       fetchData();
     } catch {
-      toast.error("This didn't submit. Check your connection and try again.");
+      toast.error(t("This didn't submit. Check your connection and try again."));
     } finally {
       setSubmitting(false);
     }
@@ -598,7 +613,7 @@ export function CreatorRequestView({
     if (isPreview) {
       setComments((prev) => [...prev, { id: `preview-c-${Date.now()}`, content: newComment.trim(), createdAt: new Date().toISOString(), isAgency: false }]);
       setNewComment("");
-      toast.success("Message sent. (Preview: nobody gets it.)");
+      toast.success(t("Message sent. (Preview: nobody gets it.)"));
       return;
     }
 
@@ -619,10 +634,10 @@ export function CreatorRequestView({
       }
 
       setNewComment("");
-      toast.success("Message sent");
+      toast.success(t("Message sent"));
       fetchData();
     } catch {
-      toast.error("Your message didn't send. Try again.");
+      toast.error(t("Your message didn't send. Try again."));
     } finally {
       setSendingComment(false);
     }
@@ -631,7 +646,7 @@ export function CreatorRequestView({
   const handleReplyToField = async (fieldId: string, content: string) => {
     if (isPreview) {
       setComments((prev) => [...prev, { id: `preview-c-${Date.now()}`, content, fieldId, createdAt: new Date().toISOString(), isAgency: false }]);
-      toast.success("Reply sent. (Preview: nobody gets it.)");
+      toast.success(t("Reply sent. (Preview: nobody gets it.)"));
       return;
     }
     const token = localStorage.getItem("creatorToken");
@@ -645,17 +660,17 @@ export function CreatorRequestView({
     });
 
     if (!response.ok) {
-      toast.error("Failed to send reply");
+      toast.error(t("Failed to send reply"));
       throw new Error("Failed to send reply");
     }
 
-    toast.success("Reply sent");
+    toast.success(t("Reply sent"));
     await fetchData();
   };
 
   if (loading) {
     return (
-      <div className="px-4 pt-4" role="status" aria-label="Loading the request">
+      <div className="px-4 pt-4" role="status" aria-label={t("Loading the request")}>
         <Skeleton className="h-11 w-28" />
         <div className="mt-2 rounded-[10px] bg-tile p-4">
           <Skeleton className="h-9 w-3/4" />
@@ -677,14 +692,15 @@ export function CreatorRequestView({
             <Check className="size-5 text-ink" />
           </span>
           <h1 className="mt-4 text-[22px] font-semibold leading-tight tracking-[-0.01em]">
-            This request is finished
+            {t("This request is finished")}
           </h1>
           <p className="mt-2 text-[15px] leading-normal text-ink-2">
-            There&apos;s nothing more to do here. Finished requests leave your portal, so your list only shows
-            what still needs you.
+            {t(
+              "There's nothing more to do here. Finished requests leave your portal, so your list only shows what still needs you."
+            )}
           </p>
           <Button asChild className="mt-5 h-11 md:h-9">
-            <Link href="/creator/dashboard">Go to your requests</Link>
+            <Link href="/creator/dashboard">{t("Go to your requests")}</Link>
           </Button>
         </div>
       </div>
@@ -694,12 +710,12 @@ export function CreatorRequestView({
   if (!request) {
     return (
       <div className="px-4 pt-6 lg:px-6 lg:pt-10">
-        <h1 className="text-[22px] font-semibold leading-tight">This request isn&apos;t available</h1>
+        <h1 className="text-[22px] font-semibold leading-tight">{t("This request isn't available")}</h1>
         <p className="mt-2 max-w-[60ch] text-[15px] leading-normal text-ink-2">
-          It may have been closed, or the link is out of date. Your other requests are on your home screen.
+          {t("It may have been closed, or the link is out of date. Your other requests are on your home screen.")}
         </p>
         <Button asChild variant="outline" className="mt-4 h-11 md:h-9">
-          <Link href="/creator/dashboard">Go to your requests</Link>
+          <Link href="/creator/dashboard">{t("Go to your requests")}</Link>
         </Button>
       </div>
     );
@@ -758,24 +774,24 @@ export function CreatorRequestView({
   const left = fieldRows.filter((r) => r.state === "waiting" || r.state === "overdue" || r.state === "changes").length;
 
   const submitHint = hasActiveUploads
-    ? "Uploading. Submit when it finishes."
+    ? t("Uploading. Submit when it finishes.")
     : uploads.length === 0
-      ? "Upload something to submit."
+      ? t("Upload something to submit.")
       : left === 0
-        ? "Everything is in."
-        : left === 1
-          ? "1 field still to do. You can submit what you have."
-          : `${left} fields still to do. You can submit what you have.`;
+        ? t("Everything is in.")
+        : t(left === 1 ? "1 field still to do. You can submit what you have." : "{n} fields still to do. You can submit what you have.", {
+            n: left,
+          });
 
   const rc = request.requirements?._richContent;
-  const instructionsLabel = rc?.instructionsLabel || "The brief";
+  const instructionsLabel = rc?.instructionsLabel || t("The brief");
   const canToggle = rc?.showInstructionsToggle !== false;
 
   // Handler for deleting uploads
   const handleDeleteUpload = async (uploadId: string) => {
     if (isPreview) {
       setUploads((prev) => prev.filter((u) => u.id !== uploadId));
-      toast.success("File deleted");
+      toast.success(t("File deleted"));
       return;
     }
     try {
@@ -791,10 +807,10 @@ export function CreatorRequestView({
         throw new Error("Failed to delete upload");
       }
 
-      toast.success("File deleted");
+      toast.success(t("File deleted"));
       fetchData();
     } catch {
-      toast.error("That file didn't delete. Check your connection and try again.");
+      toast.error(t("That file didn't delete. Check your connection and try again."));
     }
   };
 
@@ -802,7 +818,7 @@ export function CreatorRequestView({
   const handleFieldSubmit = async (fieldId: string) => {
     if (isPreview) {
       setRequest((r) => (r ? { ...r, fieldSubmissions: { ...(r.fieldSubmissions || {}), [fieldId]: { status: "SUBMITTED", submittedAt: new Date().toISOString() } } } : r));
-      toast.success("Submitted for review. (Preview: nothing was sent.)");
+      toast.success(t("Submitted for review. (Preview: nothing was sent.)"));
       return;
     }
     try {
@@ -819,10 +835,11 @@ export function CreatorRequestView({
         throw new Error(data.error || "Failed to submit field");
       }
 
-      toast.success("Submitted for review");
+      toast.success(t("Submitted for review"));
       fetchData();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That field didn't submit. Try again.");
+      // The server's words, in their language when we have them
+      toast.error(error instanceof Error ? t(error.message) : t("That field didn't submit. Try again."));
     }
   };
 
@@ -835,7 +852,7 @@ export function CreatorRequestView({
         delete subs[fieldId];
         return { ...r, fieldSubmissions: subs };
       });
-      toast.success("Taken back. You can change it now.");
+      toast.success(t("Taken back. You can change it now."));
       return;
     }
     try {
@@ -852,10 +869,10 @@ export function CreatorRequestView({
         throw new Error(data.error || "Failed to redact submission");
       }
 
-      toast.success("Taken back. You can change it now.");
+      toast.success(t("Taken back. You can change it now."));
       fetchData();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That didn't work. Try again.");
+      toast.error(error instanceof Error ? t(error.message) : t("That didn't work. Try again."));
     }
   };
 
@@ -863,7 +880,7 @@ export function CreatorRequestView({
   const handleSaveText = async (fieldId: string, value: string) => {
     if (isPreview) {
       setRequest((r) => (r ? { ...r, fields: r.fields.map((f) => (fieldKey(f) === fieldId ? { ...f, value } : f)) } : r));
-      toast.success("Saved");
+      toast.success(t("Saved"));
       return;
     }
     const token = localStorage.getItem("creatorToken");
@@ -876,14 +893,14 @@ export function CreatorRequestView({
       const data = await response.json().catch(() => ({}));
       throw new Error(data.error || "Your answer didn't save. Try again.");
     }
-    toast.success("Saved");
+    toast.success(t("Saved"));
     await fetchData();
   };
 
   const submitButton = (className?: string) => (
     <Button onClick={handleSubmit} disabled={!canSubmit || submitting} className={className}>
       {submitting ? <Loader2 className="animate-spin" /> : <Send />}
-      Submit
+      {t("Submit")}
     </Button>
   );
 
@@ -894,12 +911,12 @@ export function CreatorRequestView({
         onClick={(e) => {
           if (!isPreview) return;
           e.preventDefault();
-          toast("This is a preview: only the request works here.");
+          toast(t("This is a preview: only the request works here."));
         }}
         className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-[15px] text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-ring lg:min-h-9"
       >
         <ChevronLeft className="size-4" aria-hidden="true" />
-        Requests
+        {t("Requests")}
       </Link>
 
       {/* From 1024px: the fields and uploads on the left, a sticky progress and Submit panel on the right */}
@@ -911,12 +928,12 @@ export function CreatorRequestView({
             headingLevel="h1"
             headingId="request-title"
             title={request.title}
-            sentText={sentLine(request.createdAt, tz)}
+            sentText={sentLine(request.createdAt, tz, lang)}
             due={request.dueDate}
             dueOn={request.dueOn}
-            statusText={inReview ? "Submitted for review" : undefined}
+            statusText={inReview ? t("Submitted for review") : undefined}
             fields={toStrip(fieldRows)}
-            summary={creatorSummary(fieldRows)}
+            summary={creatorSummary(fieldRows, lang)}
           />
 
           {customPay && <CustomPayCard pay={customPay} />}
@@ -925,16 +942,17 @@ export function CreatorRequestView({
             <div className="mt-4 flex items-start gap-2.5 text-[14px] leading-normal text-ink-2">
               <MapPinOff className="mt-0.5 size-4 shrink-0 text-icon" aria-hidden="true" />
               <p>
-                Location data is removed from photos automatically. For videos, turn location off in your camera before
-                you film.
+                {t(
+                  "Location data is removed from photos automatically. For videos, turn location off in your camera before you film."
+                )}
               </p>
             </div>
           )}
 
           {request.status === "NEEDS_REVISION" && (
             <p className="mt-4 rounded-[var(--tw-r-ctl)] bg-tile px-3 py-2.5 text-[15px] leading-normal">
-              <span className="font-semibold text-changes">Needs changes.</span> The fields that need a new take
-              say what to change.
+              <span className="font-semibold text-changes">{t("Needs changes.")}</span>{" "}
+              {t("The fields that need a new take say what to change.")}
             </p>
           )}
 
@@ -973,13 +991,13 @@ export function CreatorRequestView({
           {infoFields.length > 0 && (
             <section aria-labelledby="details-h" className="mt-6">
               <h2 id="details-h" className="mb-2 text-[17px] font-semibold leading-snug">
-                Details
+                {t("Details")}
               </h2>
               <dl className="divide-y divide-line rounded-[var(--tw-r-tile)] bg-tile px-4 lg:grid lg:grid-cols-2 lg:gap-x-6 lg:divide-y-0">
                 {infoFields.map((field, index) => (
                   <div key={field.id || index} className="py-3 lg:border-b lg:border-line lg:[&:nth-last-child(-n+2)]:border-b-0">
                     <dt className="text-[14px] text-ink-2">{field.label}</dt>
-                    <dd className="mt-0.5 whitespace-pre-wrap text-[15px] leading-normal">{field.value || "Not set"}</dd>
+                    <dd className="mt-0.5 whitespace-pre-wrap text-[15px] leading-normal">{field.value || t("Not set")}</dd>
                     {field.richContent && (
                       <FieldExamplesDisplay richContent={field.richContent} fieldLabel={field.label} className="mt-2" />
                     )}
@@ -1011,13 +1029,13 @@ export function CreatorRequestView({
             <section aria-labelledby="fields-h" className="mt-6">
               <div className="mb-2 flex min-h-11 items-center gap-3">
                 <h2 id="fields-h" className="flex-1 text-[17px] font-semibold leading-snug">
-                  {canUpload ? "What to send" : "What you sent"}
+                  {t(canUpload ? "What to send" : "What you sent")}
                   <span className="ml-2 text-[14px] font-normal text-ink-2">{creatorFields.length}</span>
                 </h2>
                 {uploads.length > 0 && (
                   <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[14px] text-ink-2">
-                    Show previews
-                    <Switch aria-label="Show previews" checked={showPreviews} onCheckedChange={(v) => setShowPreviews(!!v)} />
+                    {t("Show previews")}
+                    <Switch aria-label={t("Show previews")} checked={showPreviews} onCheckedChange={(v) => setShowPreviews(!!v)} />
                   </label>
                 )}
               </div>
@@ -1063,7 +1081,7 @@ export function CreatorRequestView({
           {canUpload && !hasFileFields && (
             <section aria-labelledby="upload-h" className="mt-6 space-y-3">
               <h2 id="upload-h" className="text-[17px] font-semibold leading-snug">
-                Upload your content
+                {t("Upload your content")}
               </h2>
 
               {duplicateAlertResult && !creatorFields.length && (
@@ -1100,19 +1118,19 @@ export function CreatorRequestView({
 
           {inReview && (
             <p className="mt-6 rounded-[var(--tw-r-tile)] bg-tile p-4 text-[15px] leading-normal lg:hidden">
-              <span className="font-semibold">In review.</span>{" "}
-              <span className="text-ink-2">You&apos;ll get a notification when it&apos;s approved or a new take is needed.</span>
+              <span className="font-semibold">{t("In review.")}</span>{" "}
+              <span className="text-ink-2">{t("You'll get a notification when it's approved or a new take is needed.")}</span>
             </p>
           )}
 
           {/* Messages about this request */}
           <section aria-labelledby="talk-h" className="mt-8">
             <h2 id="talk-h" className="text-[17px] font-semibold leading-snug">
-              Messages about this request
+              {t("Messages about this request")}
             </h2>
             {generalComments.length === 0 ? (
               <p className="mt-1 text-[14px] leading-normal text-ink-2">
-                Nothing yet. Ask your team here if anything in this request is unclear.
+                {t("Nothing yet. Ask your team here if anything in this request is unclear.")}
               </p>
             ) : (
               <ol className="mt-3 space-y-3">
@@ -1127,8 +1145,8 @@ export function CreatorRequestView({
                       <p className="whitespace-pre-wrap break-words text-[15px] leading-normal">{comment.content}</p>
                     </div>
                     <p className="mt-1 text-[13px] text-ink-2">
-                      {comment.isAgency ? comment.user?.name || "Your team" : "You"} ·{" "}
-                      {formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}
+                      {comment.isAgency ? comment.user?.name || t("Your team") : t("You")} ·{" "}
+                      {formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true, locale: dateFnsLocale(lang) })}
                     </p>
                   </li>
                 ))}
@@ -1143,19 +1161,19 @@ export function CreatorRequestView({
               }}
             >
               <label htmlFor="request-message" className="sr-only">
-                Message your team about this request
+                {t("Message your team about this request")}
               </label>
               <Textarea
                 id="request-message"
                 rows={1}
-                placeholder="Write a message"
+                placeholder={t("Write a message")}
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
                 className="min-h-11 resize-none"
               />
               <Button type="submit" variant="outline" className="h-11 shrink-0" disabled={!newComment.trim() || sendingComment}>
                 {sendingComment ? <Loader2 className="animate-spin" /> : <Send />}
-                Send
+                {t("Send")}
               </Button>
             </form>
           </section>
@@ -1165,9 +1183,9 @@ export function CreatorRequestView({
         <aside aria-labelledby="progress-h" className="hidden lg:sticky lg:top-6 lg:block">
           <div className="rounded-[var(--tw-r-tile)] bg-tile p-5">
             <h2 id="progress-h" className="text-[17px] font-semibold leading-snug">
-              Your progress
+              {t("Your progress")}
             </h2>
-            <p className="mt-0.5 text-[14px] leading-normal text-ink-2">{creatorSummary(fieldRows)}</p>
+            <p className="mt-0.5 text-[14px] leading-normal text-ink-2">{creatorSummary(fieldRows, lang)}</p>
             {fieldRows.length > 0 && (
               <ol className="-mx-2 mt-3 space-y-0.5">
                 {fieldRows.map((row) => {
@@ -1196,8 +1214,8 @@ export function CreatorRequestView({
               </div>
             ) : inReview ? (
               <p className="mt-4 border-t border-line pt-4 text-[14px] leading-normal text-ink-2">
-                <span className="font-semibold text-ink">In review.</span> You&apos;ll get a notification when it&apos;s
-                approved or a new take is needed.
+                <span className="font-semibold text-ink">{t("In review.")}</span>{" "}
+                {t("You'll get a notification when it's approved or a new take is needed.")}
               </p>
             ) : null}
           </div>

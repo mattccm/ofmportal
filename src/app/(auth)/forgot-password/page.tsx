@@ -6,10 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, ArrowLeft, Mail, CheckCircle } from "lucide-react";
+import { rich, useLang } from "@/components/i18n/language-provider";
 
 export default function ForgotPasswordPage() {
+  const { t } = useLang();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
+  // English as the server and this page write it; shown through t()
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
@@ -49,10 +52,12 @@ export default function ForgotPasswordPage() {
             <CheckCircle className="h-8 w-8 text-success" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Check your email
+            {t("Check your email")}
           </h1>
           <p className="text-muted-foreground max-w-sm">
-            If an account exists with <strong>{email}</strong>, you&apos;ll receive a password reset link shortly.
+            {rich(t("If an account exists with {email}, you'll receive a password reset link shortly."), {
+              email: <strong>{email}</strong>,
+            })}
           </p>
         </div>
 
@@ -62,7 +67,7 @@ export default function ForgotPasswordPage() {
             className="flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to sign in
+            {t("Back to sign in")}
           </Link>
         </div>
       </div>
@@ -74,10 +79,10 @@ export default function ForgotPasswordPage() {
       {/* Header */}
       <div className="space-y-2">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Forgot password?
+          {t("Forgot password?")}
         </h1>
         <p className="text-muted-foreground">
-          Enter your email and we&apos;ll send you a reset link
+          {t("Enter your email and we'll send you a reset link")}
         </p>
       </div>
 
@@ -85,13 +90,13 @@ export default function ForgotPasswordPage() {
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
           <div className="p-4 rounded-xl bg-red-50 border border-red-200 dark:bg-red-900/20 dark:border-red-800">
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+            <p className="text-sm text-red-600 dark:text-red-400">{t(error)}</p>
           </div>
         )}
 
         <div className="space-y-2">
           <Label htmlFor="email" className="text-sm font-medium">
-            Email address
+            {t("Email address")}
           </Label>
           <Input
             id="email"
@@ -115,7 +120,7 @@ export default function ForgotPasswordPage() {
           ) : (
             <>
               <Mail className="mr-2 h-5 w-5" />
-              Send reset link
+              {t("Send reset link")}
             </>
           )}
         </Button>
@@ -128,9 +133,10 @@ export default function ForgotPasswordPage() {
           className="flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to sign in
+          {t("Back to sign in")}
         </Link>
       </div>
     </div>
   );
 }
+

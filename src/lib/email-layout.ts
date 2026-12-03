@@ -1,3 +1,4 @@
+import { translate, translator, type Lang } from "./i18n";
 import { BRAND } from "./brand";
 
 /**
@@ -83,12 +84,12 @@ export const EMAIL_STATES = {
 } as const;
 export type EmailState = keyof typeof EMAIL_STATES;
 
-/** A state chip, or a neutral chip with just a word */
-export function chip(state: EmailState | { word: string }): string {
+/** A state chip, or a neutral chip with just a word (already in the email's language) */
+export function chip(state: EmailState | { word: string }, lang: Lang = "en"): string {
   const s = typeof state === "string" ? EMAIL_STATES[state] : null;
   const color = s ? s.color : C.ink;
   const bg = s ? s.background : C.tileHi;
-  const text = s ? `<span aria-hidden="true" style="font-weight:700;">${s.glyph}</span>&nbsp;${escapeHtml(s.word)}` : escapeHtml((state as { word: string }).word);
+  const text = s ? `<span aria-hidden="true" style="font-weight:700;">${s.glyph}</span>&nbsp;${escapeHtml(translate(lang, s.word))}` : escapeHtml((state as { word: string }).word);
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="display:inline-table;"><tr><td bgcolor="${bg}" style="padding:4px 9px;background-color:${bg};border-radius:6px;font-family:${FONT_STACK};font-size:12px;line-height:1.2;font-weight:600;color:${color};white-space:nowrap;">${text}</td></tr></table>`;
 }
 
@@ -114,9 +115,9 @@ export function ctaButton(url: string, label: string, _branding?: Pick<EmailBran
 }
 
 /** Copy-and-paste fallback for the button's link */
-export function linkFallback(url: string): string {
+export function linkFallback(url: string, lang: Lang = "en"): string {
   const safeUrl = escapeHtml(url);
-  return `<p style="margin:0 0 6px;font-family:${FONT_STACK};font-size:13px;line-height:1.5;color:${C.ink2};">Button not working? Paste this link into your browser:</p>
+  return `<p style="margin:0 0 6px;font-family:${FONT_STACK};font-size:13px;line-height:1.5;color:${C.ink2};">${escapeHtml(translate(lang, "Button not working? Paste this link into your browser:"))}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;"><tr><td bgcolor="${C.well}" style="padding:10px 12px;background-color:${C.well};border:1px solid ${C.line};border-radius:8px;font-family:${MONO_STACK};font-size:12px;line-height:1.5;color:${C.ink2};word-break:break-all;">${safeUrl}</td></tr></table>`;
 }
 
@@ -150,14 +151,18 @@ export function renderEmail(options: {
   /** Under the heading inside the cover (already-safe HTML): a chip or a short line */
   coverFoot?: string;
   content: string;
+  /** The footer's language: the creator's (src/lib/i18n) */
+  lang?: Lang;
 }): string {
   const { subject, branding, heading, coverFoot, content } = options;
+  const lang = options.lang ?? "en";
+  const t = translator(lang);
   const safeAgency = escapeHtml(branding.agencyName);
   const cover = heading ? coverSize(heading) : null;
 
-  const signatureLine = branding.signature ? escapeHtml(branding.signature) : `Sent by ${escapeHtml(BRAND.name)}`;
+  const signatureLine = branding.signature ? escapeHtml(branding.signature) : escapeHtml(t("Sent by {brand}", { brand: BRAND.name }));
   const supportLine = branding.supportEmail
-    ? `<p style="margin:6px 0 0;font-family:${FONT_STACK};font-size:12px;line-height:1.5;color:${C.ink2};">Need a hand? Email <a href="mailto:${escapeHtml(branding.supportEmail)}" style="color:${C.ink};text-decoration:underline;">${escapeHtml(branding.supportEmail)}</a>.</p>`
+    ? `<p style="margin:6px 0 0;font-family:${FONT_STACK};font-size:12px;line-height:1.5;color:${C.ink2};">${escapeHtml(t("Need a hand? Email {email}.")).replace("{email}", `<a href="mailto:${escapeHtml(branding.supportEmail)}" style="color:${C.ink};text-decoration:underline;">${escapeHtml(branding.supportEmail)}</a>`)}</p>`
     : "";
   const legal = branding.agencyName === BRAND.legalName ? "" : `<br>${escapeHtml(BRAND.legalName)}`;
 
@@ -171,7 +176,7 @@ ${coverFoot ? `<div style="margin:14px 0 0;font-family:${FONT_STACK};font-size:1
     : "";
 
   return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="${lang}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -213,7 +218,7 @@ ${coverFoot ? `<div style="margin:14px 0 0;font-family:${FONT_STACK};font-size:1
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:20px 0 0;border-top:1px solid ${C.line};">
                   <p style="margin:0;font-family:${FONT_STACK};font-size:13px;line-height:1.5;color:${C.ink2};">${signatureLine}</p>
                   ${supportLine}
-                  <p style="margin:12px 0 0;font-family:${FONT_STACK};font-size:12px;line-height:1.5;color:${C.ink2};">You&#039;re getting this because you work with ${safeAgency}.${legal}</p>
+                  <p style="margin:12px 0 0;font-family:${FONT_STACK};font-size:12px;line-height:1.5;color:${C.ink2};">${escapeHtml(t("You're getting this because you work with {agency}.")).replace("{agency}", safeAgency)}${legal}</p>
                 </td></tr></table>
               </td>
             </tr>
@@ -226,9 +231,9 @@ ${coverFoot ? `<div style="margin:14px 0 0;font-family:${FONT_STACK};font-size:1
 }
 
 /** Plain-text version of the footer rendered by renderEmail */
-export function textFooter(branding: Pick<EmailBranding, "agencyName">): string {
+export function textFooter(branding: Pick<EmailBranding, "agencyName">, lang: Lang = "en"): string {
   const legal = branding.agencyName === BRAND.legalName ? "" : `\n${BRAND.legalName}`;
-  return `\n\n--\nYou're getting this because you work with ${branding.agencyName}.${legal}`;
+  return `\n\n--\n${translate(lang, "You're getting this because you work with {agency}.", { agency: branding.agencyName })}${legal}`;
 }
 
 /** Plain text with blank lines between paragraphs → safe paragraph HTML (single newlines become line breaks) */

@@ -1,6 +1,8 @@
 import webpush from "web-push";
 import { db } from "./db";
 import { BRAND } from "./brand";
+import { langOf, translate, type Lang } from "./i18n";
+import { reminderUrgencyText } from "./reminder-copy";
 
 /**
  * Phone notifications for creators (Web Push). A creator turns them on from
@@ -38,15 +40,27 @@ export interface PushMessage {
 }
 
 /**
- * Send to every device a creator turned notifications on for. Devices the push
- * service says are gone (404/410) are removed. Never throws.
+ * Send to every device a creator turned notifications on for, in their
+ * language: a fixed English body is looked up in the dictionary, or pass a
+ * function to word it per language. Devices the push service says are gone
+ * (404/410) are removed. Never throws.
  */
-export async function sendPushToCreator(creatorId: string, message: PushMessage): Promise<{ sent: number; removed: number }> {
+export async function sendPushToCreator(
+  creatorId: string,
+  wording: PushMessage | ((lang: Lang) => PushMessage)
+): Promise<{ sent: number; removed: number }> {
+  const subs = configure() ? await db.pushSubscription.findMany({ where: { creatorId } }).catch(() => []) : [];
+  const lang = langOf(
+    await db.creator
+      .findUnique({ where: { id: creatorId }, select: { language: true } })
+      .then((c) => c?.language)
+      .catch(() => null)
+  );
+  const message = typeof wording === "function" ? wording(lang) : { ...wording, body: translate(lang, wording.body) };
   if (!configure()) {
     console.log("[MOCK PUSH] Would be sent:", { creatorId, ...message });
     return { sent: 0, removed: 0 };
   }
-  const subs = await db.pushSubscription.findMany({ where: { creatorId } }).catch(() => []);
   let sent = 0;
   const gone: string[] = [];
   const payload = JSON.stringify({ title: BRAND.name, body: message.body, tag: message.tag, data: { url: message.url || "/creator/dashboard" } });
@@ -96,7 +110,16 @@ export function pushUploadPaused(creatorId: string, requestId: string) {
   }).catch(() => ({ sent: 0, removed: 0 }));
 }
 
+/** "You have content due in 3 days." in their language */
+export function reminderPush(requestId: string, daysUntilDue: number): (lang: Lang) => PushMessage {
+  return (lang) => ({
+    body: translate(lang, "You have content {due}.", { due: reminderUrgencyText(daysUntilDue, lang) }),
+    url: `/creator/requests/${requestId}`,
+    tag: `reminder-${requestId}`,
+  });
+}
+
 /** A reminder on their phone, alongside a reminder email or text (an email and a text share a tag, so one shows) */
-export function pushReminder(creatorId: string, requestId: string, due: string) {
-  return sendPushToCreator(creatorId, { body: `You have content ${due}.`, url: `/creator/requests/${requestId}`, tag: `reminder-${requestId}` }).catch(() => ({ sent: 0, removed: 0 }));
+export function pushReminder(creatorId: string, requestId: string, daysUntilDue: number) {
+  return sendPushToCreator(creatorId, reminderPush(requestId, daysUntilDue)).catch(() => ({ sent: 0, removed: 0 }));
 }

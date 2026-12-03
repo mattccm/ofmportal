@@ -23,6 +23,9 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatFileSize, ALLOWED_TYPES, MAX_FILE_SIZE, buildAcceptAttribute } from "@/lib/file-utils";
+import { fileKindsPhrase } from "@/components/uploads/file-dropzone";
+import { useT } from "@/components/i18n/language-provider";
+import type { T } from "@/lib/i18n";
 
 export interface UploadingFile {
   id: string;
@@ -54,11 +57,11 @@ function getFileIcon(mimeType: string, className?: string) {
   return <File className={iconClass} />;
 }
 
-function getFileTypeLabel(mimeType: string): string {
-  if (mimeType.startsWith("image/")) return "Image";
-  if (mimeType.startsWith("video/")) return "Video";
-  if (mimeType.startsWith("audio/")) return "Audio";
-  return "File";
+function getFileTypeLabel(mimeType: string, t: T): string {
+  if (mimeType.startsWith("image/")) return t("Image");
+  if (mimeType.startsWith("video/")) return t("Video");
+  if (mimeType.startsWith("audio/")) return t("Audio");
+  return t("File");
 }
 
 export function UploadZone({
@@ -71,23 +74,18 @@ export function UploadZone({
   className,
   acceptedTypes,
 }: UploadZoneProps) {
+  const t = useT();
   // Determine which file types to show based on acceptedTypes
-  const showImages = !acceptedTypes || acceptedTypes.some(t => t.startsWith("image"));
-  const showVideos = !acceptedTypes || acceptedTypes.some(t => t.startsWith("video"));
-  const showAudio = !acceptedTypes || acceptedTypes.some(t => t.startsWith("audio"));
+  const showImages = !acceptedTypes || acceptedTypes.some(type => type.startsWith("image"));
+  const showVideos = !acceptedTypes || acceptedTypes.some(type => type.startsWith("video"));
+  const showAudio = !acceptedTypes || acceptedTypes.some(type => type.startsWith("audio"));
   // Include extensions so pickers don't hide files the OS has no MIME type for
   const acceptString = buildAcceptAttribute(acceptedTypes?.length ? acceptedTypes : ALLOWED_TYPES);
 
-  // Generate file type description text
+  // "images, videos, and audio", mid-sentence
   const getFileTypeDescription = () => {
-    const types: string[] = [];
-    if (showImages) types.push("images");
-    if (showVideos) types.push("videos");
-    if (showAudio) types.push("audio");
-    if (types.length === 0) return "files";
-    if (types.length === 1) return types[0];
-    if (types.length === 2) return types.join(" and ");
-    return types.slice(0, -1).join(", ") + ", and " + types[types.length - 1];
+    const kinds = fileKindsPhrase({ images: showImages, videos: showVideos, audio: showAudio }, t);
+    return kinds.charAt(0).toLowerCase() + kinds.slice(1);
   };
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -208,10 +206,12 @@ export function UploadZone({
           {/* Text */}
           <div className="space-y-2 mb-6">
             <h3 className="text-lg font-semibold">
-              {isDragging ? "Drop files here" : "Upload your content"}
+              {t(isDragging ? "Drop files here" : "Upload your content")}
             </h3>
             <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-              Drag and drop your files here, or click to browse. We support {getFileTypeDescription()} up to 5GB each.
+              {t("Drag and drop your files here, or click to browse. We support {types} up to 5GB each.", {
+                types: getFileTypeDescription(),
+              })}
             </p>
           </div>
 
@@ -222,7 +222,7 @@ export function UploadZone({
                 <div className="w-10 h-10 rounded-xl bg-success/10 flex items-center justify-center">
                   <ImageIcon className="h-5 w-5 text-success" />
                 </div>
-                <span className="text-xs font-medium">Images</span>
+                <span className="text-xs font-medium">{t("Images")}</span>
               </div>
             )}
             {showVideos && (
@@ -230,7 +230,7 @@ export function UploadZone({
                 <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
                   <Video className="h-5 w-5 text-blue-500" />
                 </div>
-                <span className="text-xs font-medium">Videos</span>
+                <span className="text-xs font-medium">{t("Videos")}</span>
               </div>
             )}
             {showAudio && (
@@ -238,7 +238,7 @@ export function UploadZone({
                 <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
                   <Music className="h-5 w-5 text-primary" />
                 </div>
-                <span className="text-xs font-medium">Audio</span>
+                <span className="text-xs font-medium">{t("Audio")}</span>
               </div>
             )}
           </div>
@@ -259,12 +259,12 @@ export function UploadZone({
             className="btn-gradient px-8"
           >
             <Upload className="mr-2 h-4 w-4" />
-            Select Files
+            {t("Select Files")}
           </Button>
 
           {/* Max size note */}
           <p className="text-xs text-muted-foreground mt-4">
-            Maximum file size: {formatFileSize(MAX_FILE_SIZE)}
+            {t("Maximum file size: {size}", { size: formatFileSize(MAX_FILE_SIZE) })}
           </p>
         </div>
       </div>
@@ -279,17 +279,17 @@ export function UploadZone({
             <div className="flex items-center gap-4 text-sm px-1">
               {activeUploads.length > 0 && (
                 <span className="text-blue-600 font-medium">
-                  {activeUploads.length} uploading
+                  {t("{n} uploading", { n: activeUploads.length })}
                 </span>
               )}
               {completedUploads.length > 0 && (
                 <span className="text-success font-medium">
-                  {completedUploads.length} complete
+                  {t("{n} complete", { n: completedUploads.length })}
                 </span>
               )}
               {errorUploads.length > 0 && (
                 <span className="text-red-600 font-medium">
-                  {errorUploads.length} failed
+                  {t("{n} failed", { n: errorUploads.length })}
                 </span>
               )}
             </div>
@@ -325,6 +325,7 @@ function UploadFileItem({
   onRemove?: (fileId: string) => void;
   onCancel?: (fileId: string) => void;
 }) {
+  const t = useT();
   const isActive = file.status === "uploading" || file.status === "pending";
 
   return (
@@ -355,7 +356,7 @@ function UploadFileItem({
         <div className="flex items-center gap-2">
           <p className="text-sm font-medium truncate">{file.file.name}</p>
           <span className="text-xs text-muted-foreground shrink-0">
-            {getFileTypeLabel(file.file.type)}
+            {getFileTypeLabel(file.file.type, t)}
           </span>
         </div>
         <div className="flex items-center gap-2 mt-0.5">
@@ -373,7 +374,7 @@ function UploadFileItem({
           {file.status === "error" && file.error && (
             <>
               <span className="text-xs text-muted-foreground">-</span>
-              <span className="text-xs text-red-600">{file.error}</span>
+              <span className="text-xs text-red-600">{t(file.error)}</span>
             </>
           )}
         </div>
@@ -381,7 +382,7 @@ function UploadFileItem({
         {/* Progress bar */}
         {file.status === "uploading" && (
           <div className="mt-2">
-            <Progress aria-label={`Uploading ${file.file.name}`} value={file.progress}>
+            <Progress aria-label={t("Uploading {name}", { name: file.file.name })} value={file.progress}>
               <ProgressTrack className="h-1.5">
                 <ProgressIndicator className=" bg-primary/70 " />
               </ProgressTrack>
@@ -401,7 +402,7 @@ function UploadFileItem({
         {file.status === "error" && (
           <div className="flex items-center gap-1">
             {onRetry && (
-              <Button aria-label={`Retry ${file.file.name}`}
+              <Button aria-label={t("Retry {name}", { name: file.file.name })}
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 text-blue-600 hover:text-blue-700 hover:bg-blue-100"
@@ -411,7 +412,7 @@ function UploadFileItem({
               </Button>
             )}
             {onRemove && (
-              <Button aria-label={`Remove ${file.file.name}`}
+              <Button aria-label={t("Remove {name}", { name: file.file.name })}
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-100"
@@ -424,7 +425,7 @@ function UploadFileItem({
         )}
 
         {isActive && onCancel && (
-          <Button aria-label={`Cancel upload of ${file.file.name}`}
+          <Button aria-label={t("Cancel upload of {name}", { name: file.file.name })}
             variant="ghost"
             size="icon"
             className="h-8 w-8 text-muted-foreground hover:text-foreground"
@@ -466,11 +467,12 @@ export function UploadedFilesGrid({
   onFileClick,
   className,
 }: UploadedFilesGridProps) {
+  const t = useT();
   if (files.length === 0) {
     return (
       <div className="text-center py-12 text-muted-foreground">
         <Upload className="h-12 w-12 mx-auto mb-3 opacity-30" />
-        <p className="text-sm">No files uploaded yet</p>
+        <p className="text-sm">{t("No files uploaded yet")}</p>
       </div>
     );
   }
