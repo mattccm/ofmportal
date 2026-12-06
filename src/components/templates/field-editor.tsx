@@ -19,6 +19,7 @@ import {
   Image as ImageIcon,
   Video,
   Loader2,
+  ClipboardPaste,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { fitImage, isMadeUpName, isTextTarget, pasteHasText, pastedFiles, pasteShortcut, readClipboardImages } from "@/lib/clipboard-files";
 
 // Helper to safely parse error response
 async function parseErrorResponse(response: Response): Promise<string> {
@@ -546,6 +548,11 @@ function OptionsEditor({ options, onChange }: OptionsEditorProps) {
 
 // RICH CONTENT EDITOR
 
+// The same limits /api/templates/upload-example enforces
+const MAX_EXAMPLE_IMAGE = 5 * 1024 * 1024;
+const MAX_EXAMPLE_VIDEO = 50 * 1024 * 1024;
+const noSubscribe = () => () => {};
+
 export interface RichContentEditorProps {
   richContent?: RichContent;
   onChange: (richContent: RichContent | undefined) => void;
@@ -604,207 +611,149 @@ export function RichContentEditor({ richContent, onChange, title, description, d
     updateRichContent({ exampleImages: images });
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  // The latest examples, for uploads that finish after other changes (another paste, a caption typed)
+  const latest = React.useRef(richContent);
+  React.useEffect(() => {
+    latest.current = richContent;
+  });
+  const updateLatest = (updates: Partial<NonNullable<TemplateField["richContent"]>>) => {
+    const next = { ...latest.current, ...updates };
+    latest.current = next;
+    onChange(next);
+  };
+  const imageJobs = React.useRef(0);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const pasteKey = React.useSyncExternalStore(noSubscribe, pasteShortcut, () => "Ctrl+V");
 
+  /** Ask for an upload address, then send the file straight to storage */
+  const uploadExample = async (file: File): Promise<string> => {
+    const presignResponse = await fetch("/api/templates/upload-example", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fileName: file.name, fileType: file.type, fileSize: file.size }),
+    });
+    if (!presignResponse.ok) throw new Error(await parseErrorResponse(presignResponse));
+    const { uploadUrl, publicUrl } = await presignResponse.json();
+    const uploadResponse = await fetch(uploadUrl, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+    if (!uploadResponse.ok) throw new Error(`Upload failed: ${uploadResponse.status}`);
+    return publicUrl;
+  };
+
+  /** Example images, chosen, dropped or pasted. Several can upload at once. */
+  const handleImageFiles = async (files: FileList | File[]) => {
+    const list = Array.from(files);
+    if (list.length === 0) return;
+    imageJobs.current++;
     setUploadingImage(true);
     const newImages: { url: string; caption: string }[] = [];
-
     try {
-      for (const file of Array.from(files)) {
-        // Validate file type
-        if (!file.type.startsWith("image/")) {
-          toast.error(`${file.name} is not an image`);
+      for (const picked of list) {
+        if (!picked.type.startsWith("image/")) {
+          toast.error(`${picked.name} is not an image`);
           continue;
         }
-
-        // Validate file size (max 5MB per image)
-        if (file.size > 5 * 1024 * 1024) {
-          toast.error(`${file.name} is too large (max 5MB)`);
+        // A big screenshot is made smaller to fit
+        const file = await fitImage(picked, MAX_EXAMPLE_IMAGE);
+        if (file.size > MAX_EXAMPLE_IMAGE) {
+          toast.error(`${picked.name} is too large (max 5MB)`);
           continue;
         }
-
-        // Step 1: Get presigned URL from our API
-        const presignResponse = await fetch("/api/templates/upload-example", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fileName: file.name,
-            fileType: file.type,
-            fileSize: file.size,
-          }),
-        });
-
-        if (!presignResponse.ok) {
-          const errorMessage = await parseErrorResponse(presignResponse);
-          throw new Error(errorMessage);
-        }
-
-        const { uploadUrl, publicUrl } = await presignResponse.json();
-
-        // Step 2: Upload directly to R2/S3 using presigned URL
-        const uploadResponse = await fetch(uploadUrl, {
-          method: "PUT",
-          body: file,
-          headers: {
-            "Content-Type": file.type,
-          },
-        });
-
-        if (!uploadResponse.ok) {
-          throw new Error(`Upload failed: ${uploadResponse.status}`);
-        }
-
-        newImages.push({ url: publicUrl, caption: file.name.replace(/\.[^/.]+$/, "") });
-      }
-
-      if (newImages.length > 0) {
-        // Add all images at once for bulk upload
-        const existingImages = richContent?.exampleImages || [];
-        updateRichContent({
-          exampleImages: [...existingImages, ...newImages],
-        });
-        toast.success(`${newImages.length} example image(s) added`);
+        const url = await uploadExample(file);
+        // A pasted picture's name is made up by the browser: its caption starts empty
+        newImages.push({ url, caption: isMadeUpName(picked.name) ? "" : picked.name.replace(/\.[^/.]+$/, "") });
       }
     } catch (error) {
       console.error("Error uploading images:", error);
       toast.error(error instanceof Error ? error.message : "Failed to upload images");
     } finally {
-      setUploadingImage(false);
-      if (imageInputRef.current) {
-        imageInputRef.current.value = "";
+      // Whatever uploaded is kept, even when a later one failed
+      if (newImages.length > 0) {
+        updateLatest({ exampleImages: [...(latest.current?.exampleImages || []), ...newImages] });
+        toast.success(newImages.length === 1 ? "Example image added" : `${newImages.length} example images added`);
       }
+      imageJobs.current--;
+      setUploadingImage(imageJobs.current > 0);
     }
   };
 
-  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    if (imageInputRef.current) imageInputRef.current.value = "";
+    await handleImageFiles(files);
+  };
 
-    const file = files[0]; // Only single video for now
-
-    // Validate file type
+  /** The example video, chosen, dropped or pasted */
+  const uploadVideo = async (file: File) => {
     if (!file.type.startsWith("video/")) {
-      toast.error("Please select a video file");
+      toast.error("That isn't a video file");
       return;
     }
-
-    // Validate file size (max 50MB)
-    if (file.size > 50 * 1024 * 1024) {
+    if (file.size > MAX_EXAMPLE_VIDEO) {
       toast.error("Video is too large (max 50MB)");
       return;
     }
-
     setUploadingVideo(true);
     try {
-      // Step 1: Get presigned URL from our API
-      const presignResponse = await fetch("/api/templates/upload-example", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fileName: file.name,
-          fileType: file.type,
-          fileSize: file.size,
-        }),
-      });
-
-      if (!presignResponse.ok) {
-        const error = await presignResponse.json();
-        throw new Error(error.error || "Upload failed");
-      }
-
-      const { uploadUrl, publicUrl } = await presignResponse.json();
-
-      // Step 2: Upload directly to R2/S3 using presigned URL
-      const uploadResponse = await fetch(uploadUrl, {
-        method: "PUT",
-        body: file,
-        headers: {
-          "Content-Type": file.type,
-        },
-      });
-
-      if (!uploadResponse.ok) {
-        throw new Error(`Upload failed: ${uploadResponse.status}`);
-      }
-
-      updateRichContent({ exampleVideoUrl: publicUrl });
+      const url = await uploadExample(file);
+      updateLatest({ exampleVideoUrl: url });
       toast.success("Example video added");
     } catch (error) {
       console.error("Error uploading video:", error);
       toast.error(error instanceof Error ? error.message : "Failed to upload video");
     } finally {
       setUploadingVideo(false);
-      if (videoInputRef.current) {
-        videoInputRef.current.value = "";
-      }
     }
   };
 
-  // Helper function to handle files for drag and drop
-  const handleImageFiles = async (files: FileList | File[]) => {
-    setUploadingImage(true);
-    const newImages: { url: string; caption: string }[] = [];
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (videoInputRef.current) videoInputRef.current.value = "";
+    if (file) await uploadVideo(file);
+  };
 
-    try {
-      for (const file of Array.from(files)) {
-        if (!file.type.startsWith("image/")) {
-          toast.error(`${file.name} is not an image`);
-          continue;
-        }
-        if (file.size > 5 * 1024 * 1024) {
-          toast.error(`${file.name} is too large (max 5MB)`);
-          continue;
-        }
-
-        // Step 1: Get presigned URL from our API
-        const presignResponse = await fetch("/api/templates/upload-example", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fileName: file.name,
-            fileType: file.type,
-            fileSize: file.size,
-          }),
-        });
-
-        if (!presignResponse.ok) {
-          const errorMessage = await parseErrorResponse(presignResponse);
-          throw new Error(errorMessage);
-        }
-
-        const { uploadUrl, publicUrl } = await presignResponse.json();
-
-        // Step 2: Upload directly to R2/S3 using presigned URL
-        const uploadResponse = await fetch(uploadUrl, {
-          method: "PUT",
-          body: file,
-          headers: {
-            "Content-Type": file.type,
-          },
-        });
-
-        if (!uploadResponse.ok) {
-          throw new Error(`Upload failed: ${uploadResponse.status}`);
-        }
-
-        newImages.push({ url: publicUrl, caption: file.name.replace(/\.[^/.]+$/, "") });
-      }
-
-      if (newImages.length > 0) {
-        const existingImages = richContent?.exampleImages || [];
-        updateRichContent({
-          exampleImages: [...existingImages, ...newImages],
-        });
-        toast.success(`${newImages.length} example image(s) added`);
-      }
-    } catch (error) {
-      console.error("Error uploading images:", error);
-      toast.error(error instanceof Error ? error.message : "Failed to upload images");
-    } finally {
-      setUploadingImage(false);
+  /** Pasted images (and a video file copied in a folder) become examples */
+  const addPasted = (files: File[]) => {
+    const images = files.filter((f) => f.type.startsWith("image/"));
+    const video = files.find((f) => f.type.startsWith("video/"));
+    if (!images.length && !video) {
+      toast.error("Only images and videos can be pasted as examples");
+      return;
     }
+    setExpanded(true);
+    if (images.length) void handleImageFiles(images);
+    if (video) void uploadVideo(video);
+  };
+
+  // Ctrl+V / ⌘V anywhere in this box. A paste with words in it, into a box
+  // you type in, stays an ordinary paste.
+  const handlePaste = (e: React.ClipboardEvent) => {
+    const files = pastedFiles(e.clipboardData);
+    if (!files.length) return;
+    if (isTextTarget(e.target) && pasteHasText(e.clipboardData)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    addPasted(files);
+  };
+
+  /** The Paste button: reads the clipboard (the browser may ask first) */
+  const pasteFromClipboard = async () => {
+    const read = await readClipboardImages();
+    if ("error" in read) {
+      // The keyboard works where the button can't
+      containerRef.current?.focus();
+      toast.error(
+        read.error === "denied"
+          ? `The browser didn't allow reading the clipboard. Press ${pasteKey} to paste instead.`
+          : `This browser can't paste from a button. Press ${pasteKey} to paste instead.`
+      );
+      return;
+    }
+    if (!read.files.length) {
+      containerRef.current?.focus();
+      toast.error(`There's no image on the clipboard. Copy one first, or press ${pasteKey} to paste files copied in a folder.`);
+      return;
+    }
+    await handleImageFiles(read.files);
   };
 
   // Drag and drop handlers for images
@@ -873,60 +822,8 @@ export function RichContentEditor({ richContent, onChange, title, description, d
     setIsDraggingVideo(false);
     videoDragCounter.current = 0;
 
-    const files = e.dataTransfer.files;
-    if (files && files.length > 0) {
-      const file = files[0];
-      if (!file.type.startsWith("video/")) {
-        toast.error("Please drop a video file");
-        return;
-      }
-      if (file.size > 50 * 1024 * 1024) {
-        toast.error("Video is too large (max 50MB)");
-        return;
-      }
-
-      setUploadingVideo(true);
-      try {
-        // Step 1: Get presigned URL from our API
-        const presignResponse = await fetch("/api/templates/upload-example", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fileName: file.name,
-            fileType: file.type,
-            fileSize: file.size,
-          }),
-        });
-
-        if (!presignResponse.ok) {
-          const errorMessage = await parseErrorResponse(presignResponse);
-          throw new Error(errorMessage);
-        }
-
-        const { uploadUrl, publicUrl } = await presignResponse.json();
-
-        // Step 2: Upload directly to R2/S3 using presigned URL
-        const uploadResponse = await fetch(uploadUrl, {
-          method: "PUT",
-          body: file,
-          headers: {
-            "Content-Type": file.type,
-          },
-        });
-
-        if (!uploadResponse.ok) {
-          throw new Error(`Upload failed: ${uploadResponse.status}`);
-        }
-
-        updateRichContent({ exampleVideoUrl: publicUrl });
-        toast.success("Example video added");
-      } catch (error) {
-        console.error("Error uploading video:", error);
-        toast.error(error instanceof Error ? error.message : "Failed to upload video");
-      } finally {
-        setUploadingVideo(false);
-      }
-    }
+    const file = e.dataTransfer.files?.[0];
+    if (file) await uploadVideo(file);
   };
 
   const hasContent = richContent?.exampleImageUrl || richContent?.exampleVideoUrl ||
@@ -934,7 +831,8 @@ export function RichContentEditor({ richContent, onChange, title, description, d
     (richContent?.referenceLinks && richContent.referenceLinks.length > 0);
 
   return (
-    <div className="space-y-3 p-4 rounded-lg bg-muted/50">
+    // Clicking anywhere in the box puts focus here, so Ctrl+V / ⌘V pastes into it
+    <div ref={containerRef} tabIndex={-1} onPaste={handlePaste} className="space-y-3 p-4 rounded-lg bg-muted/50 outline-none">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Label className="text-sm font-medium">{title || "Rich Content & Examples"}</Label>
@@ -984,19 +882,30 @@ export function RichContentEditor({ richContent, onChange, title, description, d
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <Label className="text-xs text-muted-foreground">Example Images</Label>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => imageInputRef.current?.click()}
-                disabled={uploadingImage}
-              >
-                {uploadingImage ? (
-                  <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                ) : (
-                  <Upload className="h-3 w-3 mr-1" />
-                )}
-                Upload Images
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void pasteFromClipboard()}
+                  title={`Paste a copied image (or press ${pasteKey} in this box)`}
+                >
+                  <ClipboardPaste className="h-3 w-3 mr-1" />
+                  Paste
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => imageInputRef.current?.click()}
+                  disabled={uploadingImage}
+                >
+                  {uploadingImage ? (
+                    <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                  ) : (
+                    <Upload className="h-3 w-3 mr-1" />
+                  )}
+                  Upload Images
+                </Button>
+              </div>
               <input
                 ref={imageInputRef}
                 type="file"
@@ -1092,7 +1001,7 @@ export function RichContentEditor({ richContent, onChange, title, description, d
                   <>
                     <ImageIcon className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
                     <p className="text-sm text-muted-foreground">Drag & drop images here or click to upload</p>
-                    <p className="text-xs text-muted-foreground mt-1">You can select multiple images at once</p>
+                    <p className="text-xs text-muted-foreground mt-1">Or copy an image and press {pasteKey} to paste it</p>
                   </>
                 )}
               </div>
