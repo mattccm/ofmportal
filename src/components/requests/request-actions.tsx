@@ -30,10 +30,14 @@ import {
   ArchiveRestore,
   FileEdit,
   Copy,
+  CalendarClock,
 } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
 import { createZipFromUrlsWithReport, downloadBlob } from "@/lib/client-zip";
+import { useViewerTimeZone } from "@/components/title-wall";
+import { ScheduleDialog } from "./schedule-dialog";
+import { sendAtLabel } from "./send-when";
 
 interface Request {
   id: string;
@@ -45,6 +49,10 @@ interface Request {
     email?: string;
   };
   uploads: Array<{ id: string; status: string }>;
+  /** A scheduled draft: when it sends */
+  sendAt?: Date | string | null;
+  notifyOnSend?: boolean;
+  dueDate?: Date | string | null;
 }
 
 interface RequestActionsProps {
@@ -82,6 +90,9 @@ export function RequestActions({ request, onCloneClick, hideCloneButton = false 
   }>({ open: false, action: null });
 
   const { can } = useAccess();
+  const viewerTz = useViewerTimeZone();
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const scheduledFor = request.status === "DRAFT" && request.sendAt ? sendAtLabel(request.sendAt, viewerTz) : null;
   // Status changes go through the bulk route, which checks the key for each status
   const statusAllowed = (status: string) =>
     status === "APPROVED" ? can("review.approve") : status === "NEEDS_REVISION" ? can("review.requestChanges") : status === "ARCHIVED" ? can("requests.archive") : can("requests.edit");
@@ -148,7 +159,13 @@ export function RequestActions({ request, onCloneClick, hideCloneButton = false 
           throw new Error(data.error || "Failed to publish request");
         }
 
-        toast.success("Request published and sent to creator");
+        toast.success(
+          request.notifyOnSend === false
+            ? "Sent. It's in their portal; they weren't emailed or texted."
+            : scheduledFor
+              ? "Sent to the creator now"
+              : "Request published and sent to creator"
+        );
       } else {
         if (action === "approve") {
           // Approve any outstanding uploads first (schema requires at least one id).
@@ -293,15 +310,30 @@ export function RequestActions({ request, onCloneClick, hideCloneButton = false 
           </Button>
         )}
 
-        {/* Publish Draft button */}
+        {/* Publish Draft button, and sending it later */}
         {isDraft && (
-          <Button
-            onClick={() => setConfirmDialog({ open: true, action: "publish" })}
-            disabled={loading}
-          >
-            <Send className="mr-2 h-4 w-4" />
-            Publish request
-          </Button>
+          <>
+            <Button
+              onClick={() => setConfirmDialog({ open: true, action: "publish" })}
+              disabled={loading}
+            >
+              <Send className="mr-2 h-4 w-4" />
+              {scheduledFor ? "Send now" : "Publish request"}
+            </Button>
+            <Button variant="outline" onClick={() => setScheduleOpen(true)} disabled={loading}>
+              <CalendarClock className="mr-2 h-4 w-4" />
+              {scheduledFor ? "Change send time" : "Send later"}
+            </Button>
+            <ScheduleDialog
+              open={scheduleOpen}
+              onOpenChange={setScheduleOpen}
+              requestId={request.id}
+              creatorName={request.creator.name}
+              sendAt={request.sendAt ?? null}
+              notifyOnSend={request.notifyOnSend ?? true}
+              dueDate={request.dueDate ?? null}
+            />
+          </>
         )}
 
         {/* Send Reminder button */}
@@ -501,7 +533,9 @@ export function RequestActions({ request, onCloneClick, hideCloneButton = false 
                 : confirmDialog.action === "archive"
                   ? "Archive request"
                   : confirmDialog.action === "publish"
-                    ? "Publish request"
+                    ? scheduledFor
+                      ? "Send it now?"
+                      : "Publish request"
                     : confirmDialog.action === "sendReminder"
                       ? "Send reminder"
                       : confirmDialog.action === "delete"
@@ -522,7 +556,9 @@ export function RequestActions({ request, onCloneClick, hideCloneButton = false 
                 : confirmDialog.action === "archive"
                   ? "This will archive the request. You can restore it later from the archived requests."
                   : confirmDialog.action === "publish"
-                    ? "This will publish the draft and send the request to the creator."
+                    ? scheduledFor
+                      ? `It goes to ${request.creator.name} now instead of ${scheduledFor}.`
+                      : "This will publish the draft and send the request to the creator."
                     : confirmDialog.action === "sendReminder"
                       ? "This will send a reminder notification to the creator about this request."
                       : confirmDialog.action === "delete"
@@ -537,7 +573,7 @@ export function RequestActions({ request, onCloneClick, hideCloneButton = false 
             ? "destructive"
             : "default"
         }
-        confirmLabel="Confirm"
+        confirmLabel={confirmDialog.action === "publish" && scheduledFor ? "Send now" : "Confirm"}
         loading={loading}
         onConfirm={() => {
           if (confirmDialog.action === "changeStatus") {

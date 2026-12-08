@@ -618,6 +618,16 @@ model ContentRequest {
   reviewedAt  DateTime?
   reviewedBy  String?
 
+  // Scheduled sending: a DRAFT with sendAt goes to the creator on its own at
+  // that moment (api/cron/scheduled-requests, src/lib/request-publish.ts).
+  // Sending clears sendAt and sets sentAt; changing the status by hand
+  // clears it too. notifyOnSend: email/text them when it goes (false = it
+  // just appears in their portal).
+  sendAt       DateTime?
+  notifyOnSend Boolean   @default(true)
+  // When a draft (scheduled or not) went to the creator; null = sent when made
+  sentAt       DateTime?
+
   // View tracking (for read receipts)
   viewedAt        DateTime? // When creator first viewed
   viewedByCreator Boolean   @default(false)
@@ -648,6 +658,7 @@ model ContentRequest {
   @@index([agencyId, status, dueDate])
   @@index([agencyId, creatorId, status])
   @@index([agencyId, urgency, dueDate])
+  @@index([status, sendAt])
 }
 
 // ============================================

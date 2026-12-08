@@ -210,6 +210,8 @@ export async function PATCH(
 
     if (validatedData.status !== undefined) {
       updateData.status = validatedData.status;
+      // A status set by hand replaces any "send later" (it never sends twice)
+      if (validatedData.status !== existingRequest.status) updateData.sendAt = null;
 
       // Set submittedAt when status changes to SUBMITTED
       if (validatedData.status === "SUBMITTED" && existingRequest.status !== "SUBMITTED") {

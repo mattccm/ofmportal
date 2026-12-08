@@ -344,6 +344,8 @@ export async function POST(req: NextRequest) {
             },
             data: {
               status: validatedData.status,
+              // A status set by hand replaces any "send later"
+              sendAt: null,
             },
           });
 

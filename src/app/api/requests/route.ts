@@ -20,6 +20,7 @@ import { dispatchWebhookEvent } from "@/lib/webhooks";
 import { parseDueInput, dayKeyOf, formatDueLong } from "@/lib/due";
 import { staffTimeZone } from "@/lib/due-server";
 import { nameTheySee } from "@/lib/creator-name";
+import { sendTimeProblem } from "@/lib/request-schedule";
 
 const createRequestSchema = z.object({
   creatorId: z.string().min(1, "Creator is required"),
@@ -79,6 +80,8 @@ const createRequestSchema = z.object({
   })).optional(),
   sendNotification: z.boolean().default(true),
   saveAsDraft: z.boolean().default(false),
+  // Send it later: saved as a draft that the scheduled-requests cron sends at this moment
+  sendAt: z.string().datetime({ offset: true, message: "Pick a day and time to send it." }).optional(),
   // A custom request's sale price (the creator's custom-request clause; creators.contract)
   salePrice: z.number().positive().max(10_000_000).optional(),
   saleCurrency: z.string().regex(/^[A-Z]{3}$/).optional(),
@@ -92,6 +95,7 @@ const requestListSelect = {
   status: true,
   urgency: true,
   dueDate: true,
+  sendAt: true,
   createdAt: true,
   viewedByCreator: true,
   creator: {
@@ -223,6 +227,9 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const validatedData = createRequestSchema.parse(body);
+    // A scheduled request waits as a draft until its time: no email, webhook or reminders yet
+    const sendAt = validatedData.sendAt ? new Date(validatedData.sendAt) : null;
+    if (sendAt) validatedData.saveAsDraft = true;
 
     // Verify creator belongs to this agency
     const creator = await db.creator.findFirst({
@@ -252,6 +259,11 @@ export async function POST(req: NextRequest) {
     // The picked day, due at the end of that day in the creator's timezone
     const due = parseDueInput(validatedData.dueDate, creator.timezone, await staffTimeZone(session.user.id));
 
+    if (sendAt) {
+      const problem = sendTimeProblem(sendAt, due?.dueDate ?? null);
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    }
+
     const contentRequest = await db.contentRequest.create({
       data: {
         agencyId: session.user.agencyId,
@@ -266,6 +278,8 @@ export async function POST(req: NextRequest) {
         requirements,
         fields: validatedData.fields || [],
         status: validatedData.saveAsDraft ? "DRAFT" : "PENDING",
+        // A plain draft still lets them know when it's published, as before
+        ...(sendAt ? { sendAt, notifyOnSend: validatedData.sendNotification } : {}),
       },
       include: {
         creator: true,
@@ -348,13 +362,14 @@ export async function POST(req: NextRequest) {
     await db.activityLog.create({
       data: {
         userId: session.user.id,
-        action: validatedData.saveAsDraft ? "request.drafted" : "request.created",
+        action: sendAt ? "request.scheduled" : validatedData.saveAsDraft ? "request.drafted" : "request.created",
         entityType: "ContentRequest",
         entityId: contentRequest.id,
         metadata: {
           title: validatedData.title,
           creatorName: creator.name,
           isDraft: validatedData.saveAsDraft,
+          ...(sendAt ? { sendAt: sendAt.toISOString() } : {}),
         },
       },
     });

@@ -200,18 +200,22 @@ export function DueDateField({
   );
 }
 
-function CalendarPopover({
+/** The drawn month calendar, in a popover under its trigger (also the send-later day) */
+export function CalendarPopover({
   value,
   min,
   onPick,
   onClose,
   triggerRef,
+  note = "Due at 23:59 on the day you pick.",
 }: {
   value: string;
   min: Date;
   onPick: (iso: string) => void;
   onClose: (refocus: boolean) => void;
   triggerRef: React.RefObject<HTMLButtonElement | null>;
+  /** The quiet line under the month */
+  note?: string;
 }) {
   const initial = value && dayFromIso(value) >= min ? dayFromIso(value) : min;
   const [cursor, setCursor] = React.useState<Date>(initial);
@@ -360,7 +364,7 @@ function CalendarPopover({
           </div>
         ))}
       </div>
-      <p className="pt-2 text-xs text-ink-2">Due at 23:59 on the day you pick.</p>
+      {note && <p className="pt-2 text-xs text-ink-2">{note}</p>}
     </div>
   );
 }

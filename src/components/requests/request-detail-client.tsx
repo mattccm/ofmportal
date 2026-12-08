@@ -27,6 +27,7 @@ import { type Note } from "@/lib/notes-utils";
 import { formatDistanceToNow } from "date-fns";
 import { UploadsList } from "@/components/uploads/uploads-list";
 import { RequestActions } from "@/components/requests/request-actions";
+import { sendAtLabel } from "@/components/requests/send-when";
 import { CommentSection } from "@/components/comments/comment-section";
 import { type FieldSubmission } from "@/components/requests/field-review-controls";
 import { CloneRequestDialog } from "@/components/requests/clone-request-dialog";
@@ -150,6 +151,11 @@ interface Request {
   /** The deadline: 23:59:59 on dueOn in the creator's time zone */
   dueDate: Date | null;
   createdAt: Date;
+  /** A scheduled draft: when it sends */
+  sendAt?: Date | string | null;
+  /** When a draft went to the creator (null: when it was made) */
+  sentAt?: Date | string | null;
+  notifyOnSend?: boolean;
   submittedAt: Date | null;
   reviewedAt: Date | null;
   viewedAt?: Date | null;
@@ -700,7 +706,15 @@ export function RequestDetailClient({
     const out: HistoryEvent[] = [];
     const nameOf = (fid: string | null | undefined) =>
       (fid && strip.find((f) => f.id === fid)?.name) || "the request";
-    out.push({ key: "sent", at: new Date(request.createdAt), text: "Request sent" });
+    if (request.status === "DRAFT") {
+      out.push({ key: "made", at: new Date(request.createdAt), text: request.sendAt ? "Scheduled" : "Saved as a draft" });
+    } else if (request.sentAt) {
+      // A draft (scheduled or not) that went out later
+      out.push({ key: "made", at: new Date(request.createdAt), text: "Saved as a draft" });
+      out.push({ key: "sent", at: new Date(request.sentAt), text: "Request sent" });
+    } else {
+      out.push({ key: "sent", at: new Date(request.createdAt), text: "Request sent" });
+    }
     if (request.viewedAt) out.push({ key: "viewed", at: new Date(request.viewedAt), text: `Opened by ${firstName}` });
     const groups = new Map<string, { at: Date; n: number; fid: string | null }>();
     for (const u of request.uploads) {
@@ -798,7 +812,13 @@ export function RequestDetailClient({
               </>
             )}
             <span aria-hidden="true">·</span>
-            <span>Sent {formatDay(request.createdAt, tz)}</span>
+            <span>
+              {request.status === "DRAFT"
+                ? request.sendAt
+                  ? `Sends ${sendAtLabel(request.sendAt, tz)}`
+                  : "Draft, not sent yet"
+                : `Sent ${formatDay(request.sentAt ?? request.createdAt, tz)}`}
+            </span>
             {request.dueDate && (
               <>
                 <span aria-hidden="true">·</span>

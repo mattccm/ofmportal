@@ -68,8 +68,10 @@ import {
   StateLegend,
   TitleCard,
   fieldSummary,
+  useViewerTimeZone,
   type FieldSummary,
 } from "@/components/title-wall";
+import { sendAtLabel } from "./send-when";
 import { isFinished } from "./title-wall-map";
 import { approveTarget, holdAction } from "./review-actions";
 import { useAccess } from "@/lib/access/client";
@@ -101,6 +103,8 @@ interface ContentRequest {
   dueDate: string | null;
   /** The due day, "YYYY-MM-DD" */
   dueOn?: string | null;
+  /** A scheduled draft: when it sends (a sent request: when it went) */
+  sendAt?: string | null;
   createdAt: string;
   reviewedAt?: string | null;
   updatedAt?: string;
@@ -148,7 +152,7 @@ interface RequestsListProps {
 
 // ----------------------------------------------------------------- views
 
-type ViewId = "ready" | "overdue" | "week" | "waiting" | "finished" | "drafts" | "all";
+type ViewId = "ready" | "overdue" | "week" | "waiting" | "finished" | "scheduled" | "drafts" | "all";
 
 const ACTIVE = ["PENDING", "IN_PROGRESS", "SUBMITTED", "UNDER_REVIEW", "NEEDS_REVISION"];
 
@@ -175,7 +179,8 @@ const VIEWS: { id: ViewId; label: string; test: (r: ContentRequest, now: Date) =
   },
   { id: "waiting", label: "Waiting on creator", test: (r) => isActive(r) && !isReady(r) },
   { id: "finished", label: "Finished", test: (r) => r.status === "APPROVED" || r.status === "CANCELLED" },
-  { id: "drafts", label: "Drafts", test: (r) => r.status === "DRAFT" },
+  { id: "scheduled", label: "Scheduled", test: (r) => r.status === "DRAFT" && !!r.sendAt },
+  { id: "drafts", label: "Drafts", test: (r) => r.status === "DRAFT" && !r.sendAt },
   { id: "all", label: "All", test: (r) => r.status !== "ARCHIVED" },
 ];
 
@@ -185,6 +190,7 @@ const VIEW_EMPTY: Record<ViewId, string> = {
   week: "Nothing is due in the next 7 days.",
   waiting: "No request is waiting on a creator. Everything sent has uploads to review or is finished.",
   finished: "No finished requests yet. A request lands here once every field is approved.",
+  scheduled: "Nothing scheduled. Under Send, pick Tomorrow or a date when you make a request, and it waits here until then.",
   drafts: "No drafts. Requests saved without sending wait here.",
   all: "No requests yet. Send a creator their first request and it shows here with its fields and time left.",
 };
@@ -311,6 +317,7 @@ export function RequestsList({ initialRequests, creators, teamMembers = [], init
     [requests, creatorFilter, templateFilter]
   );
 
+  const viewerTz = useViewerTimeZone();
   const counts = useMemo(() => {
     const c = {} as Record<ViewId, number>;
     for (const v of VIEWS) c[v.id] = scoped.filter((r) => v.test(r, now)).length;
@@ -899,7 +906,7 @@ export function RequestsList({ initialRequests, creators, teamMembers = [], init
 
   const timeCell = (r: ContentRequest) =>
     r.status === "DRAFT" ? (
-      <span className="text-ink-2">Not sent</span>
+      <span className="text-ink-2">{r.sendAt ? `Sends ${sendAtLabel(r.sendAt, viewerTz)}` : "Not sent"}</span>
     ) : r.status === "CANCELLED" ? (
       <span className="text-ink-2">Cancelled</span>
     ) : r.status === "ARCHIVED" ? (
@@ -989,7 +996,7 @@ export function RequestsList({ initialRequests, creators, teamMembers = [], init
                         {r.creator.name}
                       </Link>
                       {r.template && <span className="truncate">· {r.template.name}</span>}
-                      {r.status === "DRAFT" && <span className="shrink-0">· Draft</span>}
+                      {r.status === "DRAFT" && <span className="shrink-0">· {r.sendAt ? "Scheduled" : "Draft"}</span>}
                       {unreadMark(r) && <span className="ml-1.5 shrink-0">{unreadMark(r)}</span>}
                     </div>
                   </td>
@@ -1076,7 +1083,7 @@ export function RequestsList({ initialRequests, creators, teamMembers = [], init
             creator={r.creator.name}
             fields={r.strip ?? []}
             due={r.status === "DRAFT" ? null : r.dueDate}
-            timeText={r.status === "DRAFT" ? "Not sent" : !r.dueDate ? "No due date" : undefined}
+            timeText={r.status === "DRAFT" ? (r.sendAt ? `Sends ${sendAtLabel(r.sendAt, viewerTz)}` : "Not sent") : !r.dueDate ? "No due date" : undefined}
             completedAt={completedAtOf(r)}
             href={`/dashboard/requests/${r.id}`}
           />
@@ -1238,7 +1245,7 @@ export function RequestsList({ initialRequests, creators, teamMembers = [], init
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Tabs value={view} onValueChange={(v) => { setView(v as ViewId); setSelectedIds(new Set()); }}>
           <TabsList aria-label="Request views">
-            {VIEWS.filter((v) => v.id !== "drafts" || counts.drafts > 0).map((v) => (
+            {VIEWS.filter((v) => (v.id !== "drafts" && v.id !== "scheduled") || counts[v.id] > 0).map((v) => (
               <TabsTrigger key={v.id} value={v.id}>
                 {v.label}
                 <span className="tabular-nums text-ink">{counts[v.id]}</span>
@@ -1498,7 +1505,7 @@ export function RequestsList({ initialRequests, creators, teamMembers = [], init
             <Button variant="outline" onClick={clearFilters}>
               Clear filters
             </Button>
-          ) : (view === "all" || view === "drafts") && can("requests.create") ? (
+          ) : (view === "all" || view === "drafts" || view === "scheduled") && can("requests.create") ? (
             <Button asChild>
               <Link href="/dashboard/requests/new">
                 <Plus className="size-4" />

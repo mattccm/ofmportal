@@ -109,6 +109,7 @@ export default async function RequestsPage() {
     readyTargets,
     dueDate: request.dueDate?.toISOString() || null,
     dueOn: dayKeyOf(request.dueOn),
+    sendAt: request.sendAt?.toISOString() ?? null,
     createdAt: request.createdAt.toISOString(),
     updatedAt: request.updatedAt.toISOString(),
     submittedAt: request.submittedAt?.toISOString() || null,

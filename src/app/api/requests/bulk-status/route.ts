@@ -104,7 +104,8 @@ export async function POST(req: NextRequest) {
           try {
             await db.contentRequest.update({
               where: { id: request.id },
-              data: { status: validatedData.status },
+              // A status set by hand replaces any "send later"
+              data: { status: validatedData.status, sendAt: null },
             });
 
             // Log activity

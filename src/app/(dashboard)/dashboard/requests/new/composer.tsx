@@ -22,6 +22,9 @@ import { flipLayout, usePressFeedback } from "@/components/title-wall";
 import { TemplateCover } from "@/components/templates/template-cover";
 import { fieldSpec } from "@/components/templates/template-spec";
 import { DueDateField, addDaysIso } from "@/components/requests/deadline-picker";
+import { SendWhenField, sendAtLabel, type SendWhenValue } from "@/components/requests/send-when";
+import { sendInstant, sendTimeProblem } from "@/lib/request-schedule";
+import { useViewerTimeZone } from "@/components/title-wall";
 import { ReminderSchedulePreview } from "@/components/requests/reminder-schedule-preview";
 import { FieldList, type ComposeField } from "./field-list";
 import { WysiwygEditor } from "@/components/ui/wysiwyg-editor";
@@ -66,6 +69,8 @@ interface Draft extends Record<string, unknown> {
   dueDate: string;
   urgency: Urgency;
   sendNotification: boolean;
+  /** Send later: a day and time in the sender's time zone (null = now) */
+  sendWhen?: SendWhenValue;
   customFields: ComposeField[];
   /** The request's own examples (from the template, changeable here) */
   examples?: RichContent | null;
@@ -123,6 +128,9 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
   const [dueDate, setDueDate] = React.useState(addDaysIso(7));
   const [urgency, setUrgency] = React.useState<Urgency>("NORMAL");
   const [sendNotification, setSendNotification] = React.useState(true);
+  // Now, or a day and time to send it (the scheduled-requests cron sends it then)
+  const [sendWhen, setSendWhen] = React.useState<SendWhenValue>(null);
+  const viewerTz = useViewerTimeZone();
   const [fields, setFields] = React.useState<ComposeField[]>([]);
   const [previewFor, setPreviewFor] = React.useState<string | null>(qCreator ?? null);
   const [view, setView] = React.useState<"form" | "preview">("form");
@@ -223,10 +231,11 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
       dueDate,
       urgency,
       sendNotification,
+      sendWhen,
       customFields: fields,
       examples: reqExamples ?? null,
     }),
-    [mode, creatorIds, groupId, templateId, title, noteTouched, description, dueDate, urgency, sendNotification, fields, reqExamples]
+    [mode, creatorIds, groupId, templateId, title, noteTouched, description, dueDate, urgency, sendNotification, sendWhen, fields, reqExamples]
   );
   const autosave = useAutosave<Draft>({
     formId: FORM_ID,
@@ -251,6 +260,7 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
     setDueDate(r.dueDate ?? "");
     setUrgency((r.urgency as Urgency) ?? "NORMAL");
     setSendNotification(r.sendNotification ?? true);
+    setSendWhen(r.sendWhen ?? null);
     setFields(Array.isArray(r.customFields) ? r.customFields : []);
     // Older drafts didn't keep examples: take the template's
     const rt = templates.find((x) => x.id === r.templateId);
@@ -399,6 +409,14 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
   const unnamed = fields.filter((f) => !f.label.trim());
   if (unnamed.length) problems.push({ target: "fields", msg: `${plural(unnamed.length, "field")} still ${unnamed.length === 1 ? "needs" : "need"} a name.` });
   if (dueDate && dueDate < today) problems.push({ target: "due", msg: "The due date has passed. Pick today or later." });
+  // Send later: a time still ahead, and not after the due day
+  const sendAt = sendWhen ? sendInstant(sendWhen.day, sendWhen.time, viewerTz) : null;
+  const sendProblem = sendWhen
+    ? sendAt
+      ? sendTimeProblem(sendAt, null) ?? (dueDate && sendWhen.day > dueDate ? "It would send after it's due. Send it earlier or move the due date." : null)
+      : "Pick a day and time to send it."
+    : null;
+  if (sendProblem) problems.push({ target: "send", msg: sendProblem });
   const showProblems = tried && problems.length > 0;
   const invalidIds = new Set(tried ? unnamed.map((f) => f.id) : []);
 
@@ -410,7 +428,9 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
           ? document.getElementById("req-title")
           : target === "fields"
             ? document.querySelector<HTMLElement>("[aria-invalid=true][data-field-name]")
-            : document.querySelector<HTMLElement>("#due button");
+            : target === "send"
+              ? document.querySelector<HTMLElement>("#send-when button[aria-pressed=true], #send-when button")
+              : document.querySelector<HTMLElement>("#due button");
     el?.focus();
   };
 
@@ -436,6 +456,8 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
       richContent,
       saveAsDraft: asDraft,
       sendNotification: asDraft ? false : sendNotification,
+      // Send later: saved now, sent by the server at this moment
+      ...(!asDraft && sendAt ? { sendAt: sendAt.toISOString() } : {}),
       // Only when changed here; otherwise the server copies the template's plan
       ...(planOverride !== undefined ? { messaging: planOverride } : {}),
       // A custom's sale price: the server keeps it only when their clause covers this request
@@ -464,8 +486,18 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
       }
       clearFormData(FORM_ID);
       const who = recipients.length === 1 ? recipients[0].name : plural(ok.length, "creator");
-      if (failed) toast.warning(`Sent to ${plural(ok.length, "creator")}. ${failed} didn't go through; try those again from Requests.`);
-      else toast.success(asDraft ? `Saved as a draft for ${who}` : `Request sent to ${who}`);
+      if (failed)
+        toast.warning(
+          `${sendAt && !asDraft ? "Scheduled" : "Sent"} for ${plural(ok.length, "creator")}. ${failed} didn't go through; try those again from Requests.`
+        );
+      else
+        toast.success(
+          asDraft
+            ? `Saved as a draft for ${who}`
+            : sendAt
+              ? `Scheduled: ${who} ${ok.length === 1 ? "gets" : "get"} it ${sendAtLabel(sendAt, viewerTz)}.`
+              : `Request sent to ${who}`
+        );
       router.push(ok.length === 1 ? `/dashboard/requests/${ok[0].id}` : "/dashboard/requests");
     } catch {
       toast.error("Couldn't create the request. Give it another try.");
@@ -486,9 +518,13 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
     ? mode === "group" && group
       ? "Group is empty"
       : "Pick a creator"
-    : recipients.length === 1
-      ? `Send to ${recipients[0].name}`
-      : `Send to ${recipients.length} creators`;
+    : sendWhen
+      ? recipients.length === 1
+        ? `Schedule for ${recipients[0].name}`
+        : `Schedule for ${recipients.length} creators`
+      : recipients.length === 1
+        ? `Send to ${recipients[0].name}`
+        : `Send to ${recipients.length} creators`;
 
   const whoHint = !recipients.length
     ? mode === "group"
@@ -1102,14 +1138,24 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
                 )}
               </div>
 
+              {/* when */}
+              <fieldset className="mt-6 min-w-0">
+                <legend className="mb-2 text-sm font-medium">Send</legend>
+                <SendWhenField id="send-when" value={sendWhen} onChange={setSendWhen} disabled={!!sending} problem={sendProblem} />
+              </fieldset>
+
               {/* notify */}
               <div className="mt-6 flex items-start justify-between gap-6 rounded-[var(--tw-r-tile)] bg-tile px-4 py-3.5">
                 <label htmlFor="notify" className="text-sm">
-                  <span id="notify-label" className="font-medium">Let {recipients.length > 1 ? "them" : recipients[0] ? recipients[0].name.split(" ")[0] : "them"} know now</span>
+                  <span id="notify-label" className="font-medium">
+                    Let {recipients.length > 1 ? "them" : recipients[0] ? recipients[0].name.split(" ")[0] : "them"} know {sendWhen ? "when it sends" : "now"}
+                  </span>
                   <span className="block text-[13px] text-ink-2">
                     {sendNotification
                       ? "An email, plus a text for creators who prefer texts. Neither carries the title."
-                      : "Nothing is sent. They see it next time they open the portal."}
+                      : sendWhen
+                        ? "Nothing is sent. It appears in their portal when it sends."
+                        : "Nothing is sent. They see it next time they open the portal."}
                   </span>
                 </label>
                 <Switch aria-labelledby="notify-label" id="notify" checked={sendNotification} onCheckedChange={(v) => setSendNotification(!!v)} disabled={!!sending} />
@@ -1139,7 +1185,7 @@ export function Composer({ data, agencyName }: { data: ComposeData; agencyName: 
                   data-press=""
                 >
                   {sending === "send" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Send className="size-4" aria-hidden="true" />}
-                  {sending === "send" ? "Sending" : sendLabel}
+                  {sending === "send" ? (sendWhen ? "Scheduling" : "Sending") : sendLabel}
                 </Button>
                 <Button
                   type="button"
