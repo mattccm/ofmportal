@@ -19,6 +19,7 @@ export { Shelf, Wall, type ShelfProps, type WallProps } from "./shelf";
 export { Billboard, type BillboardProps } from "./billboard";
 export { Countdown, type CountdownProps } from "./countdown";
 export { DiscreetPreview, type DiscreetPreviewProps } from "./discreet-preview";
+export { usePreviewsShown, setPreviewsShown } from "./previews-shown";
 export {
   FIELD_STATE_LABEL,
   FIELD_STATE_SHORT,

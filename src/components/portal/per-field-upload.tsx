@@ -103,7 +103,7 @@ interface PerFieldUploadProps {
   isUploading: boolean;
   className?: string;
   canUpload?: boolean;
-  /** Page-level "Show previews": when true every preview is revealed */
+  /** "Show previews" (remembered on this device): when true every preview is shown */
   previewsRevealed?: boolean;
   comments?: SectionComment[];
   onReplyToField?: (fieldId: string, content: string) => Promise<void>;
@@ -169,7 +169,7 @@ function specLine(field: CreatorField, t: T) {
   return parts.join(" · ");
 }
 
-/** One uploaded file: a discreet preview (no image is loaded until revealed), its name, open and delete */
+/** One uploaded file: a discreet preview (no image is loaded until previews are shown), its name, open and delete */
 function UploadTile({
   upload,
   revealed,
@@ -188,16 +188,30 @@ function UploadTile({
   const name = upload.originalName;
   const [confirming, setConfirming] = React.useState(false);
   const t = useT();
+  // Preview links expire after an hour: when one fails, ask for a fresh link
+  const [freshSrc, setFreshSrc] = React.useState<string | null>(null);
+  const refreshPreview = React.useCallback(async () => {
+    try {
+      const response = await fetch(`/api/uploads/${upload.id}/thumbnail`, {
+        headers: { "x-creator-token": localStorage.getItem("creatorToken") || "" },
+      });
+      const data = response.ok ? await response.json() : null;
+      if (data?.url) setFreshSrc(data.url);
+    } catch {
+      // The tile says it didn't load; a tap tries again
+    }
+  }, [upload.id]);
 
   return (
     <li className="min-w-0">
       {isImage || (isVideo && upload.thumbnailUrl) ? (
         <DiscreetPreview
-          src={upload.thumbnailUrl || null}
+          src={freshSrc || upload.thumbnailUrl || null}
           label={name}
           kind={isVideo ? "video" : "photo"}
           caption={isVideo ? t("Video") : undefined}
           revealed={revealed ? true : undefined}
+          onLoadError={refreshPreview}
         />
       ) : (
         <span className="tw-preview cursor-default" style={{ aspectRatio: "1 / 1" }} aria-hidden="true">

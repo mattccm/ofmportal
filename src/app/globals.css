@@ -644,6 +644,11 @@
   }
   .tw-preview[data-revealed="true"] .tw-preview-kind { color: var(--tw-ink); background: rgb(14 15 18 / 0.72); border-radius: var(--tw-r-cell); padding: 0 6px; left: 6px; bottom: 5px; }
   .tw-preview[data-empty="true"] { background: var(--tw-well); color: var(--tw-ink-2); cursor: default; font-size: 13px; }
+  /* an image that didn't load: said plainly, and the tile retries on tap */
+  .tw-preview-failed {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 0 10px; max-width: 100%; text-align: center; font-size: 12px; line-height: 1.4; color: var(--tw-ink-2);
+  }
 
 }
 

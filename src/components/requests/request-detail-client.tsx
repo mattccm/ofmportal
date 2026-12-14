@@ -45,7 +45,7 @@ import { HtmlContent } from "@/components/ui/html-content";
 import { RequestEditor } from "@/components/requests/request-editor";
 import { FieldExamplesDisplay } from "@/components/portal/field-examples-display";
 import { useCelebrationContext } from "@/components/celebrations";
-import { Countdown, FieldCell, FIELD_STATE_LABEL, fieldSummary, formatDay, formatDue, formatDueOn, formatStamp, useViewerTimeZone, type FieldSummary } from "@/components/title-wall";
+import { Countdown, FieldCell, FIELD_STATE_LABEL, fieldSummary, formatDay, formatDue, formatDueOn, formatStamp, usePreviewsShown, useViewerTimeZone, type FieldSummary } from "@/components/title-wall";
 import { dayKeyOf, dueEndsLine } from "@/lib/due";
 import { RequestCustomPay } from "@/components/requests/request-custom-pay";
 
@@ -318,7 +318,11 @@ export function RequestDetailClient({
 
   // ---------------------------------------------------------------- previews
 
-  const [showAll, setShowAll] = useState(false);
+  // "Show previews" is remembered on this device for every request. Without
+  // "Reveal previews" a preview opens one at a time and is forgotten on leaving.
+  const canReveal = can("review.reveal");
+  const [previewsShown, setPreviewsShown] = usePreviewsShown();
+  const showAll = canReveal && previewsShown;
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
   const [frameNotes, setFrameNotes] = useState<{ id: string; src: string; name: string } | null>(null);
@@ -347,13 +351,15 @@ export function RequestDetailClient({
   }, [currentUploads, thumbs]);
 
   const isRevealed = (id: string) => showAll || revealed.has(id);
-  const setRevealedFor = (id: string, v: boolean) =>
+  const setRevealedFor = (id: string, v: boolean) => {
+    if (canReveal) return setPreviewsShown(v);
     setRevealed((prev) => {
       const next = new Set(prev);
       if (v) next.add(id);
       else next.delete(id);
       return next;
     });
+  };
 
   // ---------------------------------------------------------------- side effects kept from before
 
@@ -851,8 +857,8 @@ export function RequestDetailClient({
               Approve all ready{readyIds.length > 0 ? ` (${readyIds.length})` : ""}
             </Button>
           )}
-          {can("review.reveal") && (
-            <Button variant="outline" aria-pressed={showAll} onClick={() => setShowAll((v) => !v)}>
+          {canReveal && (
+            <Button variant="outline" aria-pressed={showAll} onClick={() => setPreviewsShown(!showAll)}>
               {showAll ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               {showAll ? "Hide previews" : "Show previews"}
             </Button>
@@ -881,8 +887,17 @@ export function RequestDetailClient({
                 upload={stageUpload as unknown as StageUpload}
                 label={`${current?.name ?? "Upload"}, file ${currentUploads.indexOf(stageUpload) + 1}`}
                 thumbUrl={thumbs[stageUpload.id]}
+                key={stageUpload.id}
                 revealed={isRevealed(stageUpload.id)}
                 onRevealedChange={(v) => setRevealedFor(stageUpload.id, v)}
+                onLoadError={() =>
+                  // An expired link: forget it so the thumbnail effect signs a fresh one
+                  setThumbs((prev) => {
+                    const next = { ...prev };
+                    delete next[stageUpload.id];
+                    return next;
+                  })
+                }
                 onOpenFrameNotes={(src) => setFrameNotes({ id: stageUpload.id, src, name: stageUpload.originalName })}
               />
             ) : (

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, Plus, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Billboard, Shelf, Wall, timeLeft, useFocusWall } from "@/components/title-wall";
+import { Billboard, Shelf, Wall, timeLeft, useFocusWall, usePreviewsShown } from "@/components/title-wall";
 import { cn } from "@/lib/utils";
 import { useAccess } from "@/lib/access/client";
 import type { OverviewData, OverviewRequest } from "@/app/(dashboard)/dashboard/_overview/types";
@@ -128,7 +128,8 @@ export function OverviewWall({ data, canRemind }: OverviewWallProps) {
   const now = useMemo(() => new Date(data.now), [data.now]);
   const layout = useMemo(() => arrangeOverview(data), [data]);
   const { featured, reviewing, dueThisWeek, waiting, figures } = layout;
-  const [showPreviews, setShowPreviews] = useState(false);
+  // Remembered on this device for every page until it is turned off
+  const [previewsShown, setPreviewsShown] = usePreviewsShown();
   const [live, setLive] = useState("");
   const { remind, stateOf } = useReminderQueue();
   const featuredLate = featured?.due ? timeLeft(featured.due, now).late : undefined;
@@ -356,7 +357,7 @@ export function OverviewWall({ data, canRemind }: OverviewWallProps) {
                 <span className="tw-shelf-sub max-sm:order-3 max-sm:basis-full">
                   The latest {plural(data.uploads.length, "field")} with uploads to review
                 </span>
-                {uploadsOpen && may.reveal && <PreviewToggle on={showPreviews} onToggle={() => setShowPreviews((v) => !v)} />}
+                {uploadsOpen && may.reveal && <PreviewToggle on={previewsShown} onToggle={() => setPreviewsShown(!previewsShown)} />}
               </div>
               <div id={uploadsRegionId} hidden={!uploadsOpen}>
                 {uploadsOpen && (
@@ -367,7 +368,7 @@ export function OverviewWall({ data, canRemind }: OverviewWallProps) {
                     focusedId={focusedId}
                   >
                     {data.uploads.map((u) => (
-                      <UploadTile key={u.id} u={u} now={now} showAll={showPreviews} />
+                      <UploadTile key={u.id} u={u} now={now} canReveal={may.reveal} />
                     ))}
                   </Shelf>
                 )}

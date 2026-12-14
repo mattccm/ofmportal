@@ -173,7 +173,7 @@ export async function getOverviewData(access: Access, now = new Date()): Promise
       // No preview at all for a role that can't reveal previews
       const hasThumb = see.reveal && (isImage || !!latest.thumbnailKey);
       // public URLs exist only for agency assets; creator content stays signed (see the thumbnail route)
-      const publicThumb = hasThumb ? getPublicFileUrl(isImage ? latest.storageKey : latest.thumbnailKey!) : null;
+      const publicThumb = hasThumb ? getPublicFileUrl(latest.thumbnailKey ?? latest.storageKey) : null;
       uploads.push({
         id: `${r.id}:${fid}`,
         uploadId: latest.id,

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
 import { Bell, Check, Eye, MessageSquare, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -306,7 +307,14 @@ export function CreatorTile({
 /* Upload card: a discreet plate, keyed by field                       */
 /* ------------------------------------------------------------------ */
 
-export function UploadTile({ u, now, showAll }: { u: OverviewUpload; now: Date; showAll: boolean }) {
+/**
+ * With "Reveal previews" the tile follows the device-wide Show previews
+ * setting (a click shows or hides every preview). Without it a click shows
+ * this one tile only, until the page is left.
+ */
+export function UploadTile({ u, now, canReveal }: { u: OverviewUpload; now: Date; canReveal: boolean }) {
+  const router = useRouter();
+  const [own, setOwn] = useState(false);
   const files =
     u.photos && u.videos
       ? `${plural(u.photos, "photo")}, ${plural(u.videos, "video")}`
@@ -327,7 +335,10 @@ export function UploadTile({ u, now, showAll }: { u: OverviewUpload; now: Date; 
               kind={u.kind}
               caption={caption}
               aspect={COVER_ASPECT}
-              revealed={showAll || undefined}
+              revealed={canReveal ? undefined : own}
+              onRevealedChange={canReveal ? undefined : setOwn}
+              // Links are signed when the page loads and last an hour: reload them
+              onLoadError={() => router.refresh()}
             />
           ) : (
             <span className="tw-preview" data-empty="true" style={{ aspectRatio: COVER_ASPECT }}>

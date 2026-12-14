@@ -25,7 +25,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     });
     if (!upload) return NextResponse.json({ error: "Upload not found" }, { status: 404 });
 
-    const key = upload.fileType.startsWith("image/") ? upload.storageKey : upload.thumbnailKey;
+    // The small preview copy; a photo without one yet shows the original
+    const key = upload.thumbnailKey ?? (upload.fileType.startsWith("image/") ? upload.storageKey : null);
     if (!key) return NextResponse.json({ error: "No preview for this file" }, { status: 404 });
 
     const url = getPublicFileUrl(key) ?? (await getViewPresignedUrl(key));

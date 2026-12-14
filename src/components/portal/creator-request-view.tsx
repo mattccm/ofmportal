@@ -10,7 +10,7 @@ import { UploadQueue } from "@/components/uploads/upload-queue";
 import { FieldExamplesDisplay } from "@/components/portal/field-examples-display";
 import { PerFieldUpload, type CreatorField } from "@/components/portal/per-field-upload";
 import { RequestCover } from "@/components/portal/request-cover";
-import { FieldCell, StateWord, useViewerTimeZone } from "@/components/title-wall";
+import { FieldCell, StateWord, usePreviewsShown, useViewerTimeZone } from "@/components/title-wall";
 import { creatorSummary, sentLine, toStrip } from "@/components/portal/creator-words";
 import {
   computeCreatorFieldStates,
@@ -253,7 +253,8 @@ export function CreatorRequestView({
   // UI state - must be at top level before any conditionals
   const [showInstructions, setShowInstructions] = useState(true);
   // Page-level "Show previews": off by default, nothing loads until asked
-  const [showPreviews, setShowPreviews] = useState(false);
+  // Remembered on this device for every request until they turn it off
+  const [showPreviews, setShowPreviews] = usePreviewsShown();
 
   // Video thumbnails are generated after the upload finishes, so they aren't
   // ready the moment the upload POST resolves. Track pending poll timers so we

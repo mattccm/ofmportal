@@ -198,6 +198,7 @@ export function Stage({
   thumbUrl,
   revealed,
   onRevealedChange,
+  onLoadError,
   onOpenFrameNotes,
 }: {
   upload: StageUpload;
@@ -206,10 +207,33 @@ export function Stage({
   thumbUrl: string | null | undefined;
   revealed: boolean;
   onRevealedChange: (v: boolean) => void;
+  /** The thumbnail didn't load (an expired link): sign a fresh one */
+  onLoadError?: () => void;
   onOpenFrameNotes?: (src: string) => void;
 }) {
   const kind = kindOf(upload.fileType);
   const [videoSrc, setVideoSrc] = useState<{ id: string; url: string | null } | null>(null);
+  const [fullPhoto, setFullPhoto] = useState<{ id: string; url: string } | null>(null);
+
+  // A photo shows its small preview copy at once, then the full original
+  // once that has loaded, so corrections can be checked at full detail
+  const smallCopy = kind === "photo" && !!thumbUrl && isSmallCopy(thumbUrl);
+  useEffect(() => {
+    if (!smallCopy || !revealed || fullPhoto?.id === upload.id) return;
+    let live = true;
+    fetch(`/api/uploads/${upload.id}/url`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!live || !d?.url) return;
+        const original = new Image();
+        original.onload = () => live && setFullPhoto({ id: upload.id, url: d.url });
+        original.src = d.url; // if it fails, the small copy stays
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [smallCopy, revealed, upload.id, fullPhoto?.id]);
 
   useEffect(() => {
     if (kind !== "video" || !revealed) return;
@@ -271,12 +295,17 @@ export function Stage({
   return (
     <DiscreetPreview
       // A transparent pixel keeps the plate a reveal button when a video has no poster yet
-      src={thumbUrl ?? (kind === "video" ? TRANSPARENT : thumbUrl === undefined ? TRANSPARENT : null)}
+      src={
+        fullPhoto?.id === upload.id
+          ? fullPhoto.url
+          : (thumbUrl ?? (kind === "video" ? TRANSPARENT : thumbUrl === undefined ? TRANSPARENT : null))
+      }
       label={label}
       kind={kind}
       caption={uploadFacts(upload).split(" · ").slice(0, 2).join(" · ")}
       revealed={revealed}
       onRevealedChange={onRevealedChange}
+      onLoadError={onLoadError}
       aspect={STAGE_ASPECT}
       className={cn("w-full rounded-[10px] [&_.tw-preview-img]:object-contain [&_.tw-preview-eye]:size-7", STAGE_MAX)}
     />
@@ -284,6 +313,15 @@ export function Stage({
 }
 
 const TRANSPARENT = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+/** A photo's small preview copy is stored beside it as "<name>_thumb.jpg" (src/lib/photo-preview.ts) */
+function isSmallCopy(url: string): boolean {
+  try {
+    return decodeURIComponent(new URL(url, window.location.href).pathname).endsWith("_thumb.jpg");
+  } catch {
+    return false;
+  }
+}
 
 // ------------------------------------------------------------------ upload picker
 

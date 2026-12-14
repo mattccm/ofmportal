@@ -31,6 +31,10 @@
     {
       "path": "/api/cron/scheduled-requests",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/photo-previews",
+      "schedule": "*/5 * * * *"
     }
   ],
   "functions": {
@@ -41,6 +45,9 @@
       "maxDuration": 60
     },
     "src/app/api/cron/scheduled-requests/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/cron/photo-previews/route.ts": {
       "maxDuration": 60
     }
   }

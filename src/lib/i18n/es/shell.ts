@@ -41,6 +41,8 @@ const es: Record<string, string> = {
   "Nothing yet": "Nada todavía",
   "Show preview of {label}": "Mostrar vista previa de {label}",
   "Hide preview of {label}": "Ocultar vista previa de {label}",
+  "The preview of {label} didn't load. Try again": "La vista previa de {label} no se cargó. Intentar de nuevo",
+  "Didn't load. Tap to retry": "No se cargó. Toca para reintentar",
 
   // Request rows, cards and progress (src/components/portal/request-*.tsx)
   "Submitted {day}": "Entregado el {day}",

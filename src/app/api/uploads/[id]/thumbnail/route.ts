@@ -56,10 +56,10 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // For images, use the actual file as the thumbnail
-    // For other types, use the thumbnailKey if available
+    // The small preview copy (a photo's, or a video's poster frame). A photo
+    // without one yet (src/lib/photo-preview.ts) shows the original meanwhile.
     const isImage = upload.fileType.startsWith("image/");
-    const keyToUse = isImage ? upload.storageKey : upload.thumbnailKey;
+    const keyToUse = upload.thumbnailKey ?? (isImage ? upload.storageKey : null);
 
     if (!keyToUse) {
       return NextResponse.json({ url: null });

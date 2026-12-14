@@ -44,12 +44,12 @@ interface UploadRow {
 export async function serializeCreatorUpload(upload: UploadRow) {
   let thumbnailUrl = upload.thumbnailUrl;
 
-  // For images, use the actual file as preview (via public URL if available)
   const isImage = upload.fileType.startsWith("image/");
 
-  // Try to get a preview URL - prioritize public URL for zero bandwidth
+  // The small preview copy (a photo's, or a video's poster frame). A photo
+  // without one yet (src/lib/photo-preview.ts) shows the original meanwhile.
   let previewUrl: string | null = null;
-  const keyToUse = isImage ? upload.storageKey : upload.thumbnailKey;
+  const keyToUse = upload.thumbnailKey ?? (isImage ? upload.storageKey : null);
 
   if (keyToUse) {
     try {

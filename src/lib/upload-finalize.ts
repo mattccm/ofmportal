@@ -9,6 +9,7 @@ import {
 } from "@/lib/storage";
 import { after } from "next/server";
 import { dispatchWebhookEvent } from "@/lib/webhooks";
+import { isPhoto, makePhotoPreview } from "@/lib/photo-preview";
 import type { Upload, ContentRequest, Creator } from "@prisma/client";
 
 // The upload record shape both complete flows fetch (request + its creator).
@@ -255,6 +256,9 @@ export async function finalizeUpload(
 
     // Record a content fingerprint for duplicate detection (after the response)
     after(() => storeContentFingerprint(upload));
+
+    // A small preview copy of a photo, so previews load quickly (after the response)
+    if (isPhoto(updatedUpload.fileType)) after(() => makePhotoPreview(updatedUpload.id).then(() => undefined));
 
     // This upload just reached COMPLETED, so the creator has started submitting.
     // Roll the request forward from PENDING (idempotent via the where clause).

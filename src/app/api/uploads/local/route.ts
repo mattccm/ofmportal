@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -8,6 +8,7 @@ import { existsSync } from "fs";
 import path from "path";
 import { isAllowedFileType, isAllowedFileExtension, MAX_FILE_SIZE, useLocalStorage } from "@/lib/storage";
 import { resolveMimeType } from "@/lib/file-utils";
+import { isPhoto, makePhotoPreview } from "@/lib/photo-preview";
 import { checkCreatorUploadAllowed, findCreatorForUpload } from "@/lib/upload-auth";
 
 // Local file upload handler for development when S3/R2 is not configured
@@ -181,6 +182,9 @@ export async function POST(req: NextRequest) {
         status: "IN_PROGRESS",
       },
     });
+
+    // A small preview copy of a photo, as upload-finalize makes in production
+    if (isPhoto(fileType)) after(() => makePhotoPreview(upload.id).then(() => undefined));
 
     return NextResponse.json({
       success: true,

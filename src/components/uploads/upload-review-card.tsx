@@ -83,7 +83,10 @@ interface UploadReviewCardProps {
   onFavoriteToggle?: (isFavorited: boolean) => void;
   onDelete?: () => void;
   viewMode?: "grid" | "list";
-  /** Page-level "Show previews". Each preview can also be peeked or toggled on its own. */
+  /**
+   * Leave unset to follow the device-wide Show previews setting (a click on a
+   * preview shows or hides them all). Set it to drive the preview yourself.
+   */
   revealed?: boolean;
 }
 
@@ -366,6 +369,8 @@ export function UploadReviewCard({
               kind={isVideo ? "video" : isImage ? "photo" : "text"}
               caption={isVideo ? "Video" : isImage ? "Photo" : isAudio ? "Audio" : "File"}
               revealed={revealed}
+              // An expired link: forget it so the effect above signs a fresh one
+              onLoadError={() => setThumbnailUrl(null)}
               aspect="4 / 3"
               className="w-full rounded-none"
             />
@@ -702,6 +707,7 @@ export function UploadReviewCard({
             label={upload.originalName}
             kind={isVideo ? "video" : isImage ? "photo" : "text"}
             revealed={revealed}
+            onLoadError={() => setThumbnailUrl(null)}
             aspect="1 / 1"
             className="w-16 shrink-0"
           />

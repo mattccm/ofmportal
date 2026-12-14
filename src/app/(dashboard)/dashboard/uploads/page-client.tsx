@@ -49,6 +49,7 @@ import { loadUploadsPage } from "./actions";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useAccess } from "@/lib/access/client";
+import { usePreviewsShown } from "@/components/title-wall";
 
 interface Creator {
   id: string;
@@ -118,7 +119,8 @@ export function UploadsPageClient({
   const [isProcessing, setIsProcessing] = useState(false);
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [showFilters, setShowFilters] = useState(false);
-  const [showPreviews, setShowPreviews] = useState(false);
+  // Remembered on this device for every page until it is turned off
+  const [showPreviews, setShowPreviews] = usePreviewsShown();
   const [bulkDownloadDialogOpen, setBulkDownloadDialogOpen] = useState(false);
 
   // Tag-related state
@@ -456,7 +458,7 @@ export function UploadsPageClient({
           </p>
         </div>
         {can("review.reveal") && (
-          <Button variant="outline" aria-pressed={showPreviews} onClick={() => setShowPreviews((v) => !v)}>
+          <Button variant="outline" aria-pressed={showPreviews} onClick={() => setShowPreviews(!showPreviews)}>
             {showPreviews ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             {showPreviews ? "Hide previews" : "Show previews"}
           </Button>
@@ -732,7 +734,6 @@ export function UploadsPageClient({
                 onSelect={canSelect ? handleSelect : undefined}
                 onReviewComplete={refreshData}
                 viewMode="grid"
-                revealed={showPreviews}
               />
             ))}
           </div>
@@ -749,7 +750,6 @@ export function UploadsPageClient({
                 onSelect={canSelect ? handleSelect : undefined}
                 onReviewComplete={refreshData}
                 viewMode="list"
-                revealed={showPreviews}
               />
             ))}
           </div>

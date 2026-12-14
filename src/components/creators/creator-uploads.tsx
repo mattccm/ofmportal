@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DiscreetPreview, StatePill, uploadStatusState } from "@/components/title-wall";
+import { DiscreetPreview, StatePill, uploadStatusState, usePreviewsShown } from "@/components/title-wall";
 import { cn } from "@/lib/utils";
 import { EmptyLine } from "./people-ui";
 
@@ -49,12 +49,12 @@ const kindOf = (t: string): "photo" | "video" | "text" => (t.startsWith("video/"
 
 /**
  * A discreet preview whose signed thumbnail URL is only asked for when
- * someone shows intent (pointer down, focus, or the page toggle). Until then
- * nothing of the content is requested.
+ * someone shows intent (pointer down, focus, or Show previews). Until then
+ * nothing of the content is requested. It follows the device-wide Show
+ * previews setting, so a click shows or hides every preview.
  */
 function LazyPreview({ upload, revealed }: { upload: VaultUpload; revealed: boolean }) {
   const [src, setSrc] = React.useState<string | null>(null);
-  const [own, setOwn] = React.useState(false);
   const asked = React.useRef(false);
 
   const ask = React.useCallback(async () => {
@@ -70,8 +70,8 @@ function LazyPreview({ upload, revealed }: { upload: VaultUpload; revealed: bool
   }, [upload.id]);
 
   React.useEffect(() => {
-    if (revealed || own) void ask();
-  }, [revealed, own, ask]);
+    if (revealed) void ask();
+  }, [revealed, ask]);
 
   const kind = kindOf(upload.fileType);
   return (
@@ -81,8 +81,12 @@ function LazyPreview({ upload, revealed }: { upload: VaultUpload; revealed: bool
         label={upload.originalName}
         kind={kind}
         caption={kind === "video" ? "Video" : kind === "photo" ? "Photo" : "File"}
-        revealed={revealed || own}
-        onRevealedChange={setOwn}
+        onLoadError={() => {
+          // An expired link: sign a fresh one
+          asked.current = false;
+          setSrc(null);
+          void ask();
+        }}
         aspect="1 / 1"
       />
     </div>
@@ -102,7 +106,8 @@ export function CreatorUploads({
   const [loading, setLoading] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const [view, setView] = React.useState<"grid" | "list">("grid");
-  const [showAll, setShowAll] = React.useState(false);
+  // Remembered on this device for every page until it is turned off
+  const [showAll, setShowAll] = usePreviewsShown();
   const [filters, setFilters] = React.useState({
     status: "all",
     contentType: "all",
@@ -245,7 +250,7 @@ export function CreatorUploads({
           </SelectContent>
         </Select>
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-          <Button variant="outline" size="sm" aria-pressed={showAll} onClick={() => setShowAll((s) => !s)}>
+          <Button variant="outline" size="sm" aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>
             {showAll ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
             {showAll ? "Hide previews" : "Show previews"}
           </Button>
