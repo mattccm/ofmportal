@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { validateCreatorSession, CREATOR_HIDDEN_STATUSES } from "@/lib/portal-auth";
-import type { Prisma } from "@prisma/client";
+import { everyFieldSent, type CreatorFieldDef } from "@/lib/creator-field-states";
+import { afterRequestSubmitted } from "@/lib/request-submitted";
+import type { Prisma, RequestStatus } from "@prisma/client";
 
 interface FieldSubmission {
   status: "PENDING" | "SUBMITTED" | "APPROVED" | "NEEDS_REVISION";
@@ -11,9 +13,13 @@ interface FieldSubmission {
   feedback?: string;
 }
 
+const SUBMITTABLE_STATUSES: RequestStatus[] = ["PENDING", "IN_PROGRESS", "NEEDS_REVISION"];
+
 /**
  * POST /api/portal/requests/[id]/fields/[fieldId]/submit
- * Creator submits a field for review
+ * Creator submits a field for review. Sending the last field submits the
+ * whole request, as the Submit button would, so it goes into review and stops
+ * counting as late.
  */
 export async function POST(
   req: NextRequest,
@@ -49,8 +55,7 @@ export async function POST(
     }
 
     // Check request status allows submission
-    const allowedStatuses = ["PENDING", "IN_PROGRESS", "NEEDS_REVISION"];
-    if (!allowedStatuses.includes(request.status)) {
+    if (!SUBMITTABLE_STATUSES.includes(request.status)) {
       return NextResponse.json(
         { error: "This request can't take a submission right now. Refresh the page and try again." },
         { status: 400 }
@@ -84,24 +89,57 @@ export async function POST(
       );
     }
 
+    const now = new Date();
     fieldSubmissions[fieldId] = {
       status: "SUBMITTED",
-      submittedAt: new Date().toISOString(),
+      submittedAt: now.toISOString(),
     };
 
-    // Update request
-    await db.contentRequest.update({
-      where: { id },
+    // Was that the last thing to send?
+    const uploads = await db.upload.findMany({
+      where: { requestId: id, uploadStatus: "COMPLETED" },
+      select: { fieldId: true, status: true },
+    });
+    const allSent = everyFieldSent({
+      fields: request.fields as unknown as CreatorFieldDef[],
+      fieldSubmissions,
+      uploads,
+      requestStatus: request.status,
+    });
+
+    // Guarded on the status read above, so a concurrent change isn't overwritten
+    const updated = await db.contentRequest.updateMany({
+      where: { id, creatorId: creator.id, status: request.status },
       data: {
         fieldSubmissions: fieldSubmissions as unknown as Prisma.InputJsonValue,
-        // Update request status to IN_PROGRESS if it was PENDING
-        status: request.status === "PENDING" ? "IN_PROGRESS" : request.status,
+        ...(allSent
+          ? { status: "SUBMITTED", submittedAt: now }
+          : // Update request status to IN_PROGRESS if it was PENDING
+            { status: request.status === "PENDING" ? "IN_PROGRESS" : request.status }),
       },
     });
+    if (updated.count === 0) {
+      return NextResponse.json(
+        { error: "This request can't take a submission right now. Refresh the page and try again." },
+        { status: 409 }
+      );
+    }
+
+    if (allSent) {
+      await afterRequestSubmitted({
+        agencyId: request.agencyId,
+        requestId: id,
+        title: request.title,
+        creatorId: creator.id,
+        creatorName: creator.name,
+        uploadCount: uploads.length,
+      });
+    }
 
     return NextResponse.json({
       success: true,
       fieldSubmission: fieldSubmissions[fieldId],
+      requestSubmitted: allSent,
     });
   } catch (error) {
     console.error("Error submitting field:", error);

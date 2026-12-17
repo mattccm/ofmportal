@@ -1,8 +1,7 @@
-import { NextRequest, NextResponse, after } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { handleCreatorResponse } from "@/lib/auto-reminder-scheduler";
 import { validateCreatorSession, CREATOR_HIDDEN_STATUSES } from "@/lib/portal-auth";
-import { dispatchWebhookEvent } from "@/lib/webhooks";
+import { afterRequestSubmitted } from "@/lib/request-submitted";
 import type { Prisma, RequestStatus } from "@prisma/client";
 
 // Only requests still awaiting the creator can be (re)submitted
@@ -86,20 +85,13 @@ export async function POST(
       );
     }
 
-    // Fire webhook for request submission (after() keeps it alive past the response)
-    after(() =>
-      dispatchWebhookEvent(request.agencyId, "request.submitted", {
-        requestId: id,
-        title: request.title,
-        creatorId: creator.id,
-        creatorName: creator.name,
-        uploadCount,
-      })
-    );
-
-    // Auto-cancel pending reminders when creator submits
-    await handleCreatorResponse(id, "submitted").catch((err) => {
-      console.error("Error cancelling reminders on submit:", err);
+    await afterRequestSubmitted({
+      agencyId: request.agencyId,
+      requestId: id,
+      title: request.title,
+      creatorId: creator.id,
+      creatorName: creator.name,
+      uploadCount,
     });
 
     return NextResponse.json({ success: true });

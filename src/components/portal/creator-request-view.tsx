@@ -14,6 +14,7 @@ import { FieldCell, StateWord, usePreviewsShown, useViewerTimeZone } from "@/com
 import { creatorSummary, sentLine, toStrip } from "@/components/portal/creator-words";
 import {
   computeCreatorFieldStates,
+  everyFieldSent,
   fieldKey,
   isCreatorTextField,
 } from "@/lib/creator-field-states";
@@ -818,7 +819,13 @@ export function CreatorRequestView({
   // Handler for per-field submit
   const handleFieldSubmit = async (fieldId: string) => {
     if (isPreview) {
-      setRequest((r) => (r ? { ...r, fieldSubmissions: { ...(r.fieldSubmissions || {}), [fieldId]: { status: "SUBMITTED", submittedAt: new Date().toISOString() } } } : r));
+      setRequest((r) => {
+        if (!r) return r;
+        const fieldSubmissions = { ...(r.fieldSubmissions || {}), [fieldId]: { status: "SUBMITTED" as const, submittedAt: new Date().toISOString() } };
+        // the last field sent submits the whole request, as it does for real
+        const allSent = everyFieldSent({ fields: r.fields, fieldSubmissions, uploads, requestStatus: r.status });
+        return { ...r, fieldSubmissions, ...(allSent ? { status: "SUBMITTED" } : {}) };
+      });
       toast.success(t("Submitted for review. (Preview: nothing was sent.)"));
       return;
     }
@@ -831,12 +838,15 @@ export function CreatorRequestView({
         },
       });
 
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const data = await response.json();
         throw new Error(data.error || "Failed to submit field");
       }
 
-      toast.success(t("Submitted for review"));
+      // Sending the last field submits the whole request
+      toast.success(
+        data.requestSubmitted ? t("Submitted for review. You'll get a notification when it's reviewed.") : t("Submitted for review")
+      );
       fetchData();
     } catch (error) {
       // The server's words, in their language when we have them

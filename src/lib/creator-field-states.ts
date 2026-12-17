@@ -100,3 +100,32 @@ export function computeCreatorFieldStates(input: {
   }
   return rows;
 }
+
+/**
+ * Nothing is left for the creator to send: every file field with something in
+ * it has been sent (or approved), no new take is outstanding, and every
+ * required field has something in it. Optional fields left empty don't hold a
+ * request back. Sending the last field this way submits the whole request.
+ */
+export function everyFieldSent(input: {
+  fields: CreatorFieldDef[] | null | undefined;
+  fieldSubmissions?: Record<string, CreatorFieldSubmission> | null;
+  uploads: CreatorUploadLite[];
+  requestStatus: string;
+}): boolean {
+  const fields = input.fields || [];
+  const subs = input.fieldSubmissions || {};
+  const required = new Map(fields.map((f) => [fieldKey(f), f.type === "file" ? f.required !== false : !!f.required]));
+  let sentFile = false;
+  for (const r of computeCreatorFieldStates({ ...input, overdue: false })) {
+    if (r.state === "changes") return false;
+    if (r.state === "waiting") {
+      if (required.get(r.id)) return false;
+      continue;
+    }
+    if (r.kind !== "file") continue;
+    if (r.state === "ready" && subs[r.id]?.status !== "SUBMITTED") return false;
+    sentFile = true;
+  }
+  return sentFile;
+}

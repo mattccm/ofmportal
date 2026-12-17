@@ -5,7 +5,8 @@ import { OverdueTicker } from "@/components/portal/overdue-ticker";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, Upload, Send, PenLine, RefreshCw } from "lucide-react";
+import { ChevronRight, Upload, Send, PenLine, RefreshCw, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Shelf, TitleCard, formatDay, formatDueOn, formatStamp, timeLeft, useViewerTimeZone } from "@/components/title-wall";
@@ -177,7 +178,7 @@ export default function CreatorDashboardPage() {
       {/* From 1024px: the featured request and its next action on the left; messages and the rest on the right */}
       <div className="lg:mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] lg:items-start lg:gap-10">
         {featured ? (
-          <FeaturedRequest request={featured} />
+          <FeaturedRequest request={featured} onSubmitted={load} />
         ) : (
           <div className="mt-5 rounded-[10px] bg-tile p-4 lg:mt-0 lg:p-6">
             <p className="text-[15px] font-semibold">{t("You're all caught up")}</p>
@@ -273,16 +274,38 @@ function SideList({ id, title, sub, requests }: { id: string; title: string; sub
 }
 
 /** The most urgent request, featured: its title as the cover, time left, the field strip and the next action */
-function FeaturedRequest({ request: r }: { request: CreatorRequest }) {
+function FeaturedRequest({ request: r, onSubmitted }: { request: CreatorRequest; onSubmitted: () => Promise<void> }) {
   const tz = useViewerTimeZone();
   const { t, lang } = useLang();
+  const [submitting, setSubmitting] = useState(false);
   const rows = r.fieldStates || [];
   const strip = toStrip(rows);
   const step = nextStep(rows, r.fieldSubmissions, lang);
   const href = `/creator/requests/${r.id}${step.fieldId ? `#field-${step.fieldId}` : ""}`;
   // The icon follows the English action, whatever language the button reads in
   const cta = nextStep(rows, r.fieldSubmissions).cta;
-  const Icon = cta === "Submit" ? Send : cta.startsWith("Write") ? PenLine : Upload;
+  const submits = cta === "Submit";
+  const Icon = submits ? Send : cta.startsWith("Write") ? PenLine : Upload;
+
+  // Everything is in, so the button submits right here, as the request page's Submit does
+  const submit = async () => {
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/portal/requests/${r.id}/submit`, {
+        method: "POST",
+        headers: { "x-creator-token": localStorage.getItem("creatorToken") || "" },
+      });
+      if (res.ok) toast.success(t("Submitted for review. You'll get a notification when it's reviewed."));
+      else if (res.status === 400) toast.error(t("Upload something to submit."));
+      else toast.error(t("This didn't submit. Check your connection and try again."));
+      // the list shows where it stands now, either way
+      await onSubmitted();
+    } catch {
+      toast.error(t("This didn't submit. Check your connection and try again."));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <RequestCover
@@ -306,12 +329,19 @@ function FeaturedRequest({ request: r }: { request: CreatorRequest }) {
       )}
 
       <div className="mt-4 lg:flex lg:items-center lg:gap-4">
-        <Button asChild className="h-12 w-full text-[15px] lg:h-11 lg:w-auto lg:px-6">
-          <Link href={href}>
-            <Icon aria-hidden="true" />
+        {submits ? (
+          <Button onClick={submit} disabled={submitting} className="h-12 w-full text-[15px] lg:h-11 lg:w-auto lg:px-6">
+            {submitting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Icon aria-hidden="true" />}
             {step.cta}
-          </Link>
-        </Button>
+          </Button>
+        ) : (
+          <Button asChild className="h-12 w-full text-[15px] lg:h-11 lg:w-auto lg:px-6">
+            <Link href={href}>
+              <Icon aria-hidden="true" />
+              {step.cta}
+            </Link>
+          </Button>
+        )}
         {rows.length > 1 && (
           <Link
             href={`/creator/requests/${r.id}`}
