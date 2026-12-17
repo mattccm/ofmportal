@@ -2323,3 +2323,12 @@ html.tritanopia {
     width: 100% !important;
   }
 }
+
+/* The pay report (src/app/report/pay) prints as a plain white sheet: the dark
+   ground mustn't fill the page margins (print.css skips the sheet's insides). */
+@media print {
+  html:has(.report-sheet),
+  html:has(.report-sheet) body {
+    background: #fff !important;
+  }
+}

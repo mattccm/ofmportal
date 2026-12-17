@@ -99,6 +99,7 @@ export async function settleStrikes(creatorId: string, now: Date = new Date()): 
       dueOn: true,
       dueDate: true,
       createdAt: true,
+      sentAt: true,
       submittedAt: true,
       reviewedAt: true,
     },
@@ -108,7 +109,7 @@ export async function settleStrikes(creatorId: string, now: Date = new Date()): 
   for (const r of requests) {
     const due = dayKeyOf(r.dueOn) ?? (r.dueDate ? localDay(r.dueDate, tz) : null);
     if (!due) continue;
-    if (!gaveNotice(localDay(r.createdAt, tz), due, rules.minNoticeDays)) continue;
+    if (!gaveNotice(localDay(r.sentAt ?? r.createdAt, tz), due, rules.minNoticeDays)) continue;
     const awaiting = isAwaitingCreator(r.status);
     const deliveredAt = DELIVERED.includes(r.status) ? (r.submittedAt ?? r.reviewedAt) : null;
     if (!awaiting && !deliveredAt) continue;
@@ -230,7 +231,7 @@ export async function loadTicker(creatorId: string, opts: { weeks?: number; now?
     }),
     db.contentRequest.findMany({
       where: { creatorId, status: { in: ["PENDING", "IN_PROGRESS", "NEEDS_REVISION"] }, dueDate: { not: null } },
-      select: { id: true, title: true, dueOn: true, dueDate: true, createdAt: true },
+      select: { id: true, title: true, dueOn: true, dueDate: true, createdAt: true, sentAt: true },
       orderBy: { dueDate: "asc" },
     }),
   ]);
@@ -264,7 +265,7 @@ export async function loadTicker(creatorId: string, opts: { weeks?: number; now?
   const dueSoon: DueSoon[] = [];
   for (const r of open) {
     const due = dayKeyOf(r.dueOn) ?? localDay(r.dueDate!, tz);
-    if (!gaveNotice(localDay(r.createdAt, tz), due, rules.minNoticeDays)) continue;
+    if (!gaveNotice(localDay(r.sentAt ?? r.createdAt, tz), due, rules.minNoticeDays)) continue;
     const d = daysBetweenKeys(due, today);
     if (d >= 1) {
       // Marks passed so far (the ends of due, due+7, due+14 ...); k is the next one

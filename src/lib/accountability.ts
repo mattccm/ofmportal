@@ -606,6 +606,40 @@ export function overdueForPayday(
   return { amount: money2(amount), currency, weeks: hit };
 }
 
+/**
+ * The weeks a payday covers: those whose overdue amount comes off it (the
+ * weeks that ended since the payday before). First days, oldest first; empty
+ * when no week ends between two paydays.
+ */
+export function weeksForPayday(rates: Rate[], payday: DayKey, weekStartsOn: number): DayKey[] {
+  const out: DayKey[] = [];
+  // A month between paydays at most, so ten weeks back is plenty
+  for (let w = weekStartOf(addDaysToKey(payday, -70), weekStartsOn); addDaysToKey(w, 7) <= payday; w = addDaysToKey(w, 7)) {
+    if (paydayForWeek(rates, w) === payday) out.push(w);
+  }
+  return out;
+}
+
+/** Every payday from `from` to `to`, both included, oldest first (at most `max`, keeping the latest) */
+export function paydaysBetween(rates: Rate[], from: DayKey, to: DayKey, max = 120): DayKey[] {
+  const out: DayKey[] = [];
+  let d = from;
+  // A rate starting later can bring the first payday; jump to it
+  for (let guard = 0; d <= to && guard < 5000; guard++) {
+    const p = nextPayday(rates, d);
+    if (!p) {
+      const later = rates.find((r) => r.from > d);
+      if (!later) break;
+      d = later.from;
+      continue;
+    }
+    if (p.day > to) break;
+    out.push(p.day);
+    d = addDaysToKey(p.day, 1);
+  }
+  return out.slice(-max);
+}
+
 function ordinal(n: number): string {
   if (n >= 31) return "last day";
   const t = n % 100;

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Loader2, Minus, Plus } from "lucide-react";
+import { FileText, Loader2, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -166,6 +166,8 @@ export function CreatorContractPanel({
 
   const { contract, ticker } = data;
   if (!contract && !canEdit) return null;
+  // A pay report needs a salary to report on, or an overdue ticker
+  const hasReport = !!contract && (contract.rates.length > 0 || !!ticker);
 
   return (
     <section aria-labelledby="contract-h">
@@ -174,10 +176,22 @@ export function CreatorContractPanel({
         title="Contract"
         sub={contract ? rateLine(contract, data.today) : undefined}
         end={
-          canEdit ? (
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-              {contract ? "Edit contract" : "Add a contract"}
-            </Button>
+          canEdit || hasReport ? (
+            <div className="flex flex-wrap gap-2">
+              {hasReport && (
+                <Button asChild variant="outline" size="sm" className="gap-1.5">
+                  <Link href={`/report/pay/${creatorId}`}>
+                    <FileText className="h-4 w-4" aria-hidden />
+                    Pay report
+                  </Link>
+                </Button>
+              )}
+              {canEdit && (
+                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                  {contract ? "Edit contract" : "Add a contract"}
+                </Button>
+              )}
+            </div>
           ) : undefined
         }
       />

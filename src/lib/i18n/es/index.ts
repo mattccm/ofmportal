@@ -9,6 +9,7 @@ import request from "./request";
 import account from "./account";
 import auth from "./auth";
 import messages from "./messages";
+import report from "./report";
 
 export const ES: Readonly<Record<string, string>> = {
   ...core,
@@ -17,4 +18,5 @@ export const ES: Readonly<Record<string, string>> = {
   ...account,
   ...auth,
   ...messages,
+  ...report,
 };
